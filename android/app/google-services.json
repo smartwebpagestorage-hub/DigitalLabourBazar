@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1085278626895",
+    "project_id": "kamgar-b179a",
+    "storage_bucket": "kamgar-b179a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1085278626895:android:ab2b1fdd1b8575782f363a",
+        "android_client_info": {
+          "package_name": "in.smartkaam"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBwCRrsm2dv2CNlC3CjzajvUO2wvTsM55A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

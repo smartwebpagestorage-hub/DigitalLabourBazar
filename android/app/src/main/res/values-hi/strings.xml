@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">स्मार्ट काम</string>
+    <string name="app_tagline">भारत का संपूर्ण निर्माण व कारीगर बाजार मंच</string>
+    <string name="launch_city_badge">फरीदाबाद, हरियाणा में शुरू</string>
+    
+    <!-- Auth & Login -->
+    <string name="title_login">लॉग इन करें</string>
+    <string name="title_register">कारीगर / पेशेवर पंजीकरण</string>
+    <string name="title_profile">मेरी प्रोफाइल</string>
+    <string name="tab_phone_otp">मोबाइल नंबर व OTP</string>
+    <string name="tab_email">ईमेल व पासवर्ड</string>
+    <string name="label_mobile">10 अंकों का मोबाइल नंबर</string>
+    <string name="label_otp">6 अंकों का ओटीपी</string>
+    <string name="label_email">ईमेल आईडी</string>
+    <string name="label_password">पासवर्ड</string>
+    <string name="btn_send_otp">ओटीपी भेजें</string>
+    <string name="btn_verify_otp">सत्यापित कर लॉग इन करें</string>
+    <string name="btn_login">साइन इन करें</string>
+    <string name="btn_register">नया खाता बनाएं (निःशुल्क)</string>
+    <string name="btn_switch_language">English</string>
+    
+    <!-- Quick Demo Personas -->
+    <string name="demo_mason">डेमो राज मिस्त्री (राजेश)</string>
+    <string name="demo_labour">डेमो मजदूर (सुनील हेल्पर)</string>
+    <string name="demo_contractor">डेमो ठेकेदार (शर्मा बिल्डर्स)</string>
+    <string name="demo_customer">डेमो ग्राहक (अमित गुप्ता)</string>
+    
+    <!-- Register Wizard -->
+    <string name="step_select_role">अपना पेशा / काम चुनें</string>
+    <string name="step_personal_info">व्यक्तिगत विवरण</string>
+    <string name="step_location">फरीदाबाद लोकेशन व सेक्टर</string>
+    <string name="step_skills">कौशल व कार्य अनुभव</string>
+    <string name="label_full_name">पूरा नाम</string>
+    <string name="label_sector">फरीदाबाद सेक्टर</string>
+    <string name="label_pin_code">पिन कोड (उदा. 121007)</string>
+    <string name="btn_detect_gps">वर्तमान जीपीएस स्थान प्राप्त करें</string>
+    <string name="label_experience_years">कार्य अनुभव (वर्षों में)</string>
+    <string name="label_dual_mode">दोहरा मोड सक्षम करें (काम पाएं व बुलाएं)</string>
+    <string name="btn_next">आगे बढ़ें</string>
+    <string name="btn_back">पीछे</string>
+    <string name="btn_submit_register">पंजीकरण पूरा करें</string>
+    
+    <!-- Profile & Dual Mode -->
+    <string name="mode_worker_active">कारीगर मोड (सक्रिय)</string>
+    <string name="mode_customer_active">ग्राहक मोड (सक्रिय)</string>
+    <string name="btn_toggle_mode">मोड बदलें</string>
+    <string name="label_bio">अपने काम के बारे में (बायो)</string>
+    <string name="privacy_notice">आपका सटीक घर का पता कभी सार्वजनिक नहीं दिखाया जाएगा।</string>
+    <string name="btn_delete_account">खाता हटाएं</string>
+    <string name="btn_logout">लॉग आउट</string>
+
+    <!-- Phase 3: Smart Calculator -->
+    <string name="calc_badge">स्मार्ट लागत कैलकुलेटर</string>
+    <string name="calc_title">निर्माण एवं मजदूरी कैलकुलेटर</string>
+    <string name="calc_desc">फरीदाबाद में कारीगर बुलाने से पहले अनुमानित मजदूरी लागत की गणना करें।</string>
+    <string name="calc_select_type">गणना प्रकार चुनें</string>
+    <string name="calc_type_daily">दैनिक मजदूरी (दर × मजदूर × दिन)</string>
+    <string name="calc_type_hourly">प्रति घंटा (दर × मजदूर × घंटे)</string>
+    <string name="calc_type_sqft">प्रति वर्ग फुट (दर × कुल क्षेत्रफल)</string>
+    <string name="calc_type_piece">प्रति नग / पीस (दर × संख्या)</string>
+    <string name="calc_hint_rate">दर रुपये में (₹)</string>
+    <string name="calc_hint_workers">श्रमिकों की संख्या</string>
+    <string name="calc_hint_duration_days">अवधि (दिन) या मात्रा</string>
+    <string name="calc_btn_compute">अनुमानित लागत निकालें</string>
+    <string name="calc_label_estimated_total">कुल अनुमानित मजदूरी लागत</string>
+    <string name="calc_direct_payment_badge">कारीगर को 100% सीधा भुगतान • शून्य प्लेटफॉर्म शुल्क</string>
+    <string name="calc_disclaimer">सूचना: यह प्राक्कलन सांकेतिक व गैर-बाध्यकारी है। साइट के भौतिक निरीक्षण व आपसी सहमति के बाद वास्तविक दरें भिन्न हो सकती हैं।</string>
+
+    <!-- Phase 3: Jobs Board -->
+    <string name="jobs_banner_badge">फरीदाबाद कार्य आवश्यकताएं</string>
+    <string name="jobs_banner_title">सक्रिय काम एवं सीधी बोलियां</string>
+    <string name="jobs_btn_post">+ नया काम पोस्ट करें</string>
+    <string name="jobs_btn_calc">लागत कैलकुलेटर</string>
+    <string name="jobs_label_budget">बजट / दर</string>
+    <string name="jobs_label_workers">श्रमिक संख्या</string>
+    <string name="jobs_label_duration">अवधि</string>
+    <string name="jobs_btn_bid">बोली लगाएं</string>
+
+    <!-- Phase 3: Quotations Comparison -->
+    <string name="quote_compare_badge">आमने-सामने तुलना</string>
+    <string name="quote_compare_title">ठेकेदार कोटेशन तुलना</string>
+    <string name="quote_compare_desc">प्रतिस्पर्धी कोटेशन की दर, समय, अनुभव और शर्तों की पारदर्शी तुलना करें।</string>
+    <string name="quote_label_total">कुल तय कोटेशन राशि</string>
+    <string name="quote_direct_pay_badge">सीधा भुगतान • 0% कमीशन</string>
+    <string name="quote_label_labour">मजदूरी शुल्क:</string>
+    <string name="quote_label_duration">अनुमानित अवधि:</string>
+    <string name="quote_btn_award">स्वीकार करें व काम सौंपें</string>
+
+    <!-- Phase 4: BOQ & Home Construction Estimator -->
+    <string name="boq_badge">बीओक्यू प्राक्कलन (BOQ)</string>
+    <string name="boq_title">मकान निर्माण प्राक्कलन</string>
+    <string name="boq_desc">फरीदाबाद में निर्मित क्षेत्रफल, सामग्री मात्रा व विस्तृत बीओक्यू बजट निकालें।</string>
+    <string name="boq_plot_dimensions">प्लॉट का माप व मंजिलें</string>
+    <string name="boq_btn_compute">निर्माण बीओक्यू निकालें</string>
+    <string name="boq_label_builtup">कुल निर्मित क्षेत्रफल (Built-up)</string>
+    <string name="boq_materials_forecast">सामग्री आवश्यकता (बर्बादी बफर सहित)</string>
+    <string name="boq_disclaimer">सूचना: यह प्राक्कलन भारतीय निर्माण थंब-रूल्स पर आधारित सांकेतिक अनुमान है। साइट निरीक्षण के बाद वास्तविक सामग्री व लागत में अंतर हो सकता है। यह प्रमाणित इंजीनियरिंग ड्राइंग नहीं है।</string>
+
+    <!-- Phase 4: Material Marketplace -->
+    <string name="mat_banner_badge">फरीदाबाद निर्माण सामग्री मंडी</string>
+    <string name="mat_banner_title">सामग्री बाजार (होलसेल दरें)</string>
+    <string name="mat_banner_desc">सीमेंट, सरिया, ईंट, बदरपुर व टाइल्स सीधे स्थानीय डीलरों से मंगाएं।</string>
+    <string name="mat_label_direct_rate">सीधी डीलर दर</string>
+    <string name="mat_btn_call">कॉल करें</string>
+    <string name="mat_btn_whatsapp">व्हाट्सएप पूछताछ</string>
+
+    <!-- Phase 5: Real-Time Chat -->
+    <string name="chat_btn_call">कॉल</string>
+    <string name="chat_hint_message">संदेश हिंदी या अंग्रेजी में लिखें...</string>
+    <string name="chat_btn_send">भेजें</string>
+
+    <!-- Phase 5: Digital Work Agreement -->
+    <string name="agr_badge">विधिक कार्य अनुबंध</string>
+    <string name="agr_jurisdiction">फरीदाबाद, हरियाणा न्यायक्षेत्र • शून्य कमीशन</string>
+    <string name="agr_parties_label">अनुबंध के दोनों पक्ष</string>
+    <string name="agr_scope_label">तय कार्य विवरण</string>
+    <string name="agr_total_agreed">कुल तय अनुबंध राशि</string>
+    <string name="agr_direct_settlement">कारीगर को 100% सीधा भुगतान (नकद या यूपीआई)</string>
+    <string name="agr_signatures_title">डिजिटल हस्ताक्षर व स्वीकृति</string>
+    <string name="agr_btn_sign_customer">ग्राहक के रूप में साइन करें</string>
+    <string name="agr_btn_sign_worker">कारीगर के रूप में साइन करें</string>
+
+    <!-- Phase 5: Project & Milestone Tracker -->
+    <string name="proj_badge">लाइव साइट प्रगति</string>
+    <string name="proj_title">माइलस्टोन व प्रगति ट्रैकर</string>
+    <string name="proj_completion_label">कुल कार्य प्रगति</string>
+    <string name="proj_stages_title">कार्य चरण व भुगतान माइलस्टोन</string>
+    <string name="proj_btn_submit_proof">कार्य पूर्णता फोटो भेजें</string>
+
+    <!-- Phase 6: Daily Attendance, Wages & Ledger -->
+    <string name="att_badge">दैनिक हाजिरी व मजदूरी खाता</string>
+    <string name="att_title">हाजिरी व ओवरटाइम ट्रैकर</string>
+    <string name="att_subtitle">हरियाणा निर्माण मजदूरी दर (फरीदाबाद) आधारित • 0% कमीशन</string>
+    <string name="att_btn_export">हाजिरी रजिस्टर (CSV)</string>
+    <string name="att_btn_ledger">भुगतान खाता बही</string>
+    <string name="att_mark_all_present">सभी को उपस्थित करें</string>
+    <string name="att_total_earned">कुल अर्जित मजदूरी</string>
+    <string name="att_net_balance">बाकी देय शेष</string>
+    <string name="att_workers_header">साइट मजदूर दल व दैनिक प्रविष्टि</string>
+
+    <!-- Phase 6: Direct Payment Ledger -->
+    <string name="ledger_badge">100% सीधा भुगतान - शून्य कमीशन</string>
+    <string name="ledger_title">साइट खर्च व भुगतान खाता बही</string>
+    <string name="ledger_subtitle">ग्राहक-कारीगर सीधा UPI व नकद वाउचर • पारदर्शी अभिलेख</string>
+    <string name="ledger_btn_record">+ सीधा भुगतान दर्ज करें</string>
+    <string name="ledger_total_labour">श्रम मजदूरी भुगतान</string>
+    <string name="ledger_grand_total">साइट का कुल खर्च</string>
+    <string name="ledger_receipts_header">जारी भुगतान रसीदें</string>
+
+    <!-- Phase 7: Subscriptions & Monetization -->
+    <string name="sub_promo_badge">फरीदाबाद लॉन्च विशेष ऑफर</string>
+    <string name="sub_promo_title">100% मुफ्त सेवाएं व असीमित बोलियां</string>
+    <string name="sub_promo_desc">फरीदाबाद में शुरुआती लॉन्च के दौरान सभी सेवाएं 100% मुफ्त और शून्य कमीशन पर उपलब्ध हैं।</string>
+    <string name="sub_btn_boost">प्रोफाइल बूस्ट करें (Top Search)</string>
+    <string name="sub_cycle_monthly">मासिक</string>
+    <string name="sub_cycle_yearly">वार्षिक (17% छूट)</string>
+    <string name="sub_plans_header">सदस्यता व प्रो योजनाएं</string>
+
+    <!-- Phase 7: Owner Finances & Accounting -->
+    <string name="fin_badge">सुपर एडमिन व मालिक पोर्टल</string>
+    <string name="fin_title">प्लेटफ़ॉर्म मुद्रीकरण, GST व लाभ-हानि खाता</string>
+    <string name="fin_subtitle">फरीदाबाद हब नियंत्रण • 18% GST डिजिटल अनुपालन • राजस्व बही</string>
+    <string name="fin_btn_mode_free">मोड: 100% मुफ्त लॉन्च</string>
+    <string name="fin_btn_export">वित्तीय रिपोर्ट (CSV)</string>
+    <string name="fin_gross_rev">सकल राजस्व</string>
+    <string name="fin_net_profit">शुद्ध लाभ (P&amp;L)</string>
+    <string name="fin_txns_header">मालिक वित्तीय बहीखाता</string>
+
+    <!-- Phase 8: Super Admin, Verification & Disputes -->
+    <string name="admin_badge">सुपर एडमिन कंट्रोल</string>
+    <string name="admin_title">सत्यापन व विवाद समाधान केंद्र</string>
+    <string name="admin_subtitle">फरीदाबाद हब KYC, ग्राहक विवाद व धोखाधड़ी निगरानी</string>
+    <string name="admin_kpi_kyc">लंबित KYC</string>
+    <string name="admin_kpi_disputes">सक्रिय विवाद</string>
+    <string name="admin_section_kyc">कारीगर KYC सत्यापन कतार</string>
+    <string name="admin_section_disputes">ग्राहक व कारीगर विवाद</string>
+</resources>
+

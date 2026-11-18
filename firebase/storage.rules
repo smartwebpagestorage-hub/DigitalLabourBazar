@@ -1,0 +1,60 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Public site assets and banner images (e.g. image2.png, image3.png, site banners)
+    match /{fileName} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    match /banners/{fileName} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    
+    // User Profile Photos (Publicly viewable, editable only by owner, max 5MB, image only)
+    match /users/{userId}/profile/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId)
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+    
+    // Worker Portfolios
+    match /workers/{userId}/portfolio/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId)
+                   && request.resource.size < 10 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+    
+    // KYC Verification Documents (Restricted to owner and admin only)
+    match /users/{userId}/kyc/{fileName} {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId)
+                   && request.resource.size < 10 * 1024 * 1024;
+    }
+    
+    // Chat Attachments (Images, audio voice clips)
+    match /chats/{convId}/{fileName} {
+      allow read, write: if isAuthenticated()
+                         && request.resource.size < 25 * 1024 * 1024;
+    }
+    
+    // Project Progress Photos
+    match /projects/{projectId}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated()
+                   && request.resource.size < 15 * 1024 * 1024;
+    }
+  }
+}
+

@@ -1,0 +1,19 @@
+{
+  "name": "smart-kaam-root",
+  "version": "1.0.0",
+  "description": "SMART KAAM - Ultimate Master Project Monorepo",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
+    "web:dev": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build",
+    "web:test": "npm --prefix web run test",
+    "test": "vitest run",
+    "functions:build": "npm --prefix functions run build"
+  },
+  "devDependencies": {
+    "vitest": "^1.6.0"
+  }
+}
+

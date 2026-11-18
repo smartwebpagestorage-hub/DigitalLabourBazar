@@ -1,0 +1,8 @@
+# Robots.txt for Labour Bazar (Smart Kaam)
+# Allows all search engine spiders (Googlebot, Bingbot, etc.) to crawl and index the entire platform
+
+User-agent: *
+Allow: /
+
+# Sitemap location for Google Search Console
+Sitemap: https://kamgar-b179a.web.app/sitemap.xml

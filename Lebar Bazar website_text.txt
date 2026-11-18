@@ -1,0 +1,116 @@
+[--- Page 1 ---]
+Rural Labor Bazar (LLP)
+Objective
+1. कोई कामगार , जो काम करना चाहता है , कोई बिना काम का न रहे ।
+2. कोई गृहस् थ , या काम करवाने वाले , जो कोई काम करवाना चाहता है , कामगार
+के अभाव में काम न रु के।
+3. काम करवाने वाले के पास काम करवाने के लिए रखे पैसे का Circulation
+तेजी से हो।
+4. इससे कामगार के पास पैसा आयेगा और सरकार के पास Tax आयेगा
+Website should be
+1. हिन्दी / English.
+2. Admin side login
+I. Super to Super Admin
+II. Super Admin
+III. Admin - > Sales Executive , A d min Executive, Support executive
+Worker side login
+I. Worker
+II. LB Group leader (2 to 20)
+III. LB Shopkeeper
+Employer side
+I. Employer - > Individual
+
+[--- Page 2 ---]
+II. Organisation
+Worker / Employee login - requirement -
+1. Selfie with GPS location.
+2. Mobile no. OTP, id - mob. Password - 4 digits with one special character
+3. Speciality
+4. Brief a bout work experience with year
+5. Rate per day, rate per unit
+6. W orks required withi n 5 Km, 10 Km, 25 Km or other city or anywhere
+7. Re gistrati on fee - free, job apply fee 10/ - per job for 20 days ,
+C ommission - 1% of rate , OTP charge - 1/ - website charge - 1/ - per login
+Document –
+Aadhar
+Voter card
+Job Card, Ayushman Card.
+O r Any Id issued by any organization
+Work Category -
+1) Agriculture
+2) Domestic
+3) Forestry
+4) Industrial
+5) Office
+6) Hilly area
+7) Ocean area
+8) fisheries
+9) Construction
+10) Security
+11) Software
+12) Mechanic
+13) Medical
+14) Driver/operator
+
+[--- Page 3 ---]
+15) Art isan
+16) Others
+Employer login.
+1. P hoto of working place with GPS location.
+2. Mobile no. OTP, id - mob. Password - 4 digits with one special character
+3. W ork field category
+4. Brief a bout work ( max . 100 characters )
+5. Re gistrati on fee - free, work apply fee 2 0/ - per job for 20 days ,
+a. C ommission - 2 % of rate , OTP charge - 1/ - website charge - 2 / - per
+login
+Documents –
+Aadhar
+Voter card.
+Job card
+Ayushman card.
+Passport.
+Any id issued by any organization
+L ebar b azar Group leader . (2 to 20 worker s)
+1. Selfie of Gr leader with GPS location.
+2. Mobile no. of Gr leader, OTP, id - mob. Password - 4 digits with one
+special character
+3. Speciality
+4. Brief a bout work experience with year
+5. Rate per day, rate per unit
+6. W orks required withi n 5 Km, 10 Km, 25 Km or other city or anywhere
+7. Re gistrati on fee - free, job apply fee 10/ - per job per worker for 20 days ,
+C ommission - 1% of rate , OTP charge - 1/ - website charge - 1/ - per login
+( Ref. code)
+documents similar as Employer/worker
+
+[--- Page 4 ---]
+L.b. shopkeeper –
+1. P hoto of shop with GPS location.
+2. Mobile no. OTP, id - mob. Password - 4 digits with one special character
+3. S h op variety
+4. Brief a bout sales items ( max . 100 characters )
+5. Re gistrati on fee - 20/ - , for 1 year ,
+He can register any worker / Group leader with reference code
+H e will get C ommission lebar bazar Rs. 2 / per login worker , OTP
+charge - 1 / -
+Document similar as worker
+He will get to manage inventory of 500 items
+items photo of in stock sales Balance Remar ks
+name item today
+Employer / organisation login
+1. photo of office of organisation with GPS location.
+2. Mobile no. of registering official , OTP, id - mob. Password - 4 digits with
+one special character
+3. W orker category need
+4. Brief a bout work
+5. W ork place de tails with GPS locat ion
+6. Re gistrati on fee - 30/ - (one time) wok apply fee 10/ - per job per worker ,
+C ommission - 2 % of rate , OTP charge - 2 / - website charge - 2 / - per login
+Documents - Registration certificate
+PAN
+letter head
+
+[--- Page 5 ---]
+id of reporting official issued by organisation
+GST certificate
+------------------- *********** -----------------

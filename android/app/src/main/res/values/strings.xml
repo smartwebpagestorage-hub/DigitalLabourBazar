@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lebar Bazar</string>
+    <string name="app_tagline">काम और कामगार — अब आपके मोबाइल पर</string>
+    <string name="launch_city_badge">Launched in Faridabad, Haryana</string>
+    <string name="offline_title">इंटरनेट कनेक्शन उपलब्ध नहीं है</string>
+    <string name="offline_subtitle">कृपया अपने मोबाइल का वाई-फाई या मोबाइल डेटा चेक करें और पुनः प्रयास करें।</string>
+    <string name="offline_btn_retry">पुनः लोड करें (Retry)</string>
+    <string name="exit_confirm_toast">ऐप बंद करने के लिए दोबारा बैक दबाएं</string>
+    
+    <!-- Auth & Login -->
+    <string name="title_login">Sign In</string>
+    <string name="title_register">Register as Worker / Pro</string>
+    <string name="title_profile">My Profile</string>
+    <string name="tab_phone_otp">Mobile OTP</string>
+    <string name="tab_email">Email / Password</string>
+    <string name="label_mobile">10-Digit Mobile Number</string>
+    <string name="label_otp">6-Digit OTP</string>
+    <string name="label_email">Email Address</string>
+    <string name="label_password">Password</string>
+    <string name="btn_send_otp">Send OTP</string>
+    <string name="btn_verify_otp">Verify &amp; Sign In</string>
+    <string name="btn_login">Sign In</string>
+    <string name="btn_register">Create New Account (Free)</string>
+    <string name="btn_switch_language">हिंदी</string>
+    
+    <!-- Quick Demo Personas -->
+    <string name="demo_mason">Demo Mason (Rajesh Mistri)</string>
+    <string name="demo_labour">Demo Labour (Sunil Helper)</string>
+    <string name="demo_contractor">Demo Contractor (Sharma Builders)</string>
+    <string name="demo_customer">Demo Customer (Amit Gupta)</string>
+    
+    <!-- Register Wizard -->
+    <string name="step_select_role">Select Your Profession / Role</string>
+    <string name="step_personal_info">Personal Details</string>
+    <string name="step_location">Faridabad Location &amp; Sector</string>
+    <string name="step_skills">Skills &amp; Trade Experience</string>
+    <string name="label_full_name">Full Name</string>
+    <string name="label_sector">Faridabad Sector</string>
+    <string name="label_pin_code">PIN Code (e.g. 121007)</string>
+    <string name="btn_detect_gps">Detect Current GPS Location</string>
+    <string name="label_experience_years">Years of Experience</string>
+    <string name="label_dual_mode">Enable Dual Mode (Work &amp; Hire)</string>
+    <string name="btn_next">Next Step</string>
+    <string name="btn_back">Back</string>
+    <string name="btn_submit_register">Complete Registration</string>
+    
+    <!-- Profile & Dual Mode -->
+    <string name="mode_worker_active">Worker Mode (Active)</string>
+    <string name="mode_customer_active">Customer Mode (Active)</string>
+    <string name="btn_toggle_mode">Switch Mode</string>
+    <string name="label_bio">About Your Work / Bio</string>
+    <string name="privacy_notice">Your exact residential address is never shared publicly.</string>
+    <string name="btn_delete_account">Delete Account</string>
+    <string name="btn_logout">Logout</string>
+
+    <!-- Phase 3: Smart Calculator -->
+    <string name="calc_badge">SMART COST ESTIMATOR</string>
+    <string name="calc_title">Construction Labour Calculator</string>
+    <string name="calc_desc">Calculate indicative labour cost before hiring workers in Faridabad.</string>
+    <string name="calc_select_type">Select Calculation Formula Type</string>
+    <string name="calc_type_daily">Daily Wage (Rate × Workers × Days)</string>
+    <string name="calc_type_hourly">Hourly Rate (Rate × Workers × Hours)</string>
+    <string name="calc_type_sqft">Square Foot Rate (Rate × Total Area)</string>
+    <string name="calc_type_piece">Per Piece / Item (Rate × Quantity)</string>
+    <string name="calc_hint_rate">Rate in Rupees (₹)</string>
+    <string name="calc_hint_workers">Number of Workers</string>
+    <string name="calc_hint_duration_days">Duration / Quantity</string>
+    <string name="calc_btn_compute">Calculate Estimated Labour Cost</string>
+    <string name="calc_label_estimated_total">Total Estimated Labour Cost</string>
+    <string name="calc_direct_payment_badge">100% Direct Payment to Worker • 0% Platform Fee</string>
+    <string name="calc_disclaimer">Notice: This estimate is indicative and non-binding. Actual rate and duration may vary after physical site inspection and mutual agreement.</string>
+
+    <!-- Phase 3: Jobs Board -->
+    <string name="jobs_banner_badge">FARIDABAD LABOUR REQUIREMENTS</string>
+    <string name="jobs_banner_title">Active Jobs &amp; Direct Bids</string>
+    <string name="jobs_btn_post">+ Post Requirement</string>
+    <string name="jobs_btn_calc">Cost Calculator</string>
+    <string name="jobs_label_budget">Budget / Rate</string>
+    <string name="jobs_label_workers">Workers</string>
+    <string name="jobs_label_duration">Duration</string>
+    <string name="jobs_btn_bid">Place Bid</string>
+
+    <!-- Phase 3: Quotations Comparison -->
+    <string name="quote_compare_badge">SIDE-BY-SIDE MATRIX</string>
+    <string name="quote_compare_title">Compare Contractor Quotations</string>
+    <string name="quote_compare_desc">Review competing bids across price, timeline, experience, and site conditions.</string>
+    <string name="quote_label_total">Total Quoted Amount</string>
+    <string name="quote_direct_pay_badge">Direct Settlement • 0% Commission</string>
+    <string name="quote_label_labour">Labour Charges:</string>
+    <string name="quote_label_duration">Estimated Timeline:</string>
+    <string name="quote_btn_award">Accept &amp; Award Work</string>
+
+    <!-- Phase 4: BOQ & Home Construction Estimator -->
+    <string name="boq_badge">BILL OF QUANTITIES (BOQ)</string>
+    <string name="boq_title">Home Construction Estimator</string>
+    <string name="boq_desc">Calculate built-up area, material quantities, and detailed BOQ budget in Faridabad.</string>
+    <string name="boq_plot_dimensions">Plot Dimensions &amp; Floors</string>
+    <string name="boq_btn_compute">Calculate Construction BOQ</string>
+    <string name="boq_label_builtup">Total Built-Up Area</string>
+    <string name="boq_materials_forecast">Key Material Quantities (With Wastage)</string>
+    <string name="boq_disclaimer">Notice: This estimate is indicative based on CPWD thumb-rules. Actual quantities and costs may vary after site inspection. Not a certified structural engineering drawing.</string>
+
+    <!-- Phase 4: Material Marketplace -->
+    <string name="mat_banner_badge">FARIDABAD MATERIAL MANDI</string>
+    <string name="mat_banner_title">Building Materials Marketplace</string>
+    <string name="mat_banner_desc">Direct wholesale rates for Cement, Steel, Bricks, Sand &amp; Tiles from local suppliers.</string>
+    <string name="mat_label_direct_rate">Direct Dealer Rate</string>
+    <string name="mat_btn_call">Call Dealer</string>
+    <string name="mat_btn_whatsapp">WhatsApp Enquiry</string>
+
+    <!-- Phase 5: Real-Time Chat -->
+    <string name="chat_btn_call">Call</string>
+    <string name="chat_hint_message">Type message in English or Hindi...</string>
+    <string name="chat_btn_send">Send</string>
+
+    <!-- Phase 5: Digital Work Agreement -->
+    <string name="agr_badge">LEGAL WORK CONTRACT</string>
+    <string name="agr_jurisdiction">Faridabad, Haryana Jurisdiction • Zero Commission</string>
+    <string name="agr_parties_label">Parties to the Agreement</string>
+    <string name="agr_scope_label">Agreed Work Scope</string>
+    <string name="agr_total_agreed">Total Agreed Contract Amount</string>
+    <string name="agr_direct_settlement">100% Direct Settlement to Worker via Cash or UPI</string>
+    <string name="agr_signatures_title">Digital Signatures &amp; Acceptance</string>
+    <string name="agr_btn_sign_customer">Sign as Customer</string>
+    <string name="agr_btn_sign_worker">Sign as Worker</string>
+
+    <!-- Phase 5: Project & Milestone Tracker -->
+    <string name="proj_badge">LIVE SITE PROGRESS</string>
+    <string name="proj_title">Milestone &amp; Progress Tracker</string>
+    <string name="proj_completion_label">Overall Project Progress</string>
+    <string name="proj_stages_title">Project Stages &amp; Payment Milestones</string>
+    <string name="proj_btn_submit_proof">Submit Site Proof Photo</string>
+
+    <!-- Phase 6: Daily Attendance, Wages & Ledger -->
+    <string name="att_badge">DAILY ATTENDANCE &amp; WAGE KHATA</string>
+    <string name="att_title">Attendance &amp; Overtime Tracker</string>
+    <string name="att_subtitle">Haryana construction wage compliant • 0% Commission</string>
+    <string name="att_btn_export">Export Haziri (CSV)</string>
+    <string name="att_btn_ledger">Payment Ledger</string>
+    <string name="att_mark_all_present">Mark All Present</string>
+    <string name="att_total_earned">Total Wages Earned</string>
+    <string name="att_net_balance">Net Balance Payable</string>
+    <string name="att_workers_header">Site Worker Crew &amp; Daily Marking</string>
+
+    <!-- Phase 6: Direct Payment Ledger -->
+    <string name="ledger_badge">DIRECT NON-ESCROW SETTLEMENTS</string>
+    <string name="ledger_title">Site Expense &amp; Payment Ledger</string>
+    <string name="ledger_subtitle">Transparent peer-to-peer UPI &amp; Cash vouchers • Zero fees</string>
+    <string name="ledger_btn_record">+ Record Direct Payment</string>
+    <string name="ledger_total_labour">Total Labour Paid</string>
+    <string name="ledger_grand_total">Grand Total Spent</string>
+    <string name="ledger_receipts_header">Verified Payment Vouchers</string>
+
+    <!-- Phase 7: Subscriptions & Monetization -->
+    <string name="sub_promo_badge">FARIDABAD LAUNCH OFFER</string>
+    <string name="sub_promo_title">100% Free Services &amp; Unlimited Bidding</string>
+    <string name="sub_promo_desc">Zero commission and zero subscription required during initial launch phase in Faridabad.</string>
+    <string name="sub_btn_boost">Boost Profile (Top Search)</string>
+    <string name="sub_cycle_monthly">Monthly</string>
+    <string name="sub_cycle_yearly">Yearly (Save 17%)</string>
+    <string name="sub_plans_header">Subscription &amp; Pro Tiers</string>
+
+    <!-- Phase 7: Owner Finances & Accounting -->
+    <string name="fin_badge">SUPER ADMIN &amp; OWNER PORTAL</string>
+    <string name="fin_title">Platform Monetization, GST &amp; P&amp;L</string>
+    <string name="fin_subtitle">Faridabad Hub controls • 18% GST digital compliance • Revenue ledger</string>
+    <string name="fin_btn_mode_free">Mode: 100% Free Launch</string>
+    <string name="fin_btn_export">Export P&amp;L (CSV)</string>
+    <string name="fin_gross_rev">Gross Revenue</string>
+    <string name="fin_net_profit">Net Profit (P&amp;L)</string>
+    <string name="fin_txns_header">Master Financial Transactions</string>
+
+    <!-- Phase 8: Super Admin, Verification & Disputes -->
+    <string name="admin_badge">SUPER ADMIN CONTROL</string>
+    <string name="admin_title">Verification &amp; Disputes Center</string>
+    <string name="admin_subtitle">Faridabad Hub KYC, customer disputes &amp; fraud detection</string>
+    <string name="admin_kpi_kyc">Pending KYC</string>
+    <string name="admin_kpi_disputes">Active Disputes</string>
+    <string name="admin_section_kyc">Worker KYC Verification Queue</string>
+    <string name="admin_section_disputes">Customer &amp; Worker Disputes</string>
+</resources>
+

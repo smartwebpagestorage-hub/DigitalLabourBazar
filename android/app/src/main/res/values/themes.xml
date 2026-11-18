@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SmartKaam" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_amber</item>
+        <item name="colorOnPrimary">@color/slate_900</item>
+        <item name="colorPrimaryContainer">@color/brand_amber_light</item>
+        <item name="colorSecondary">@color/emerald_700</item>
+        <item name="android:statusBarColor">@color/slate_900</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
+

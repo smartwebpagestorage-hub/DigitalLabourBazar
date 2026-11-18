@@ -1,0 +1,369 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'ADMIN' ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.userType == 'ADMIN'
+      );
+    }
+    
+    // USERS COLLECTION
+    match /users/{userId} {
+      // Public profile is readable by all authenticated users; non-authenticated can read limited worker discovery
+      allow read: if true;
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin() || isOwner(userId);
+      
+      // Private sub-collection (Govt IDs, bank account details)
+      match /private/{docId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+      
+      // User Notifications
+      match /notifications/{notificationId} {
+        allow read, update, delete: if isOwner(userId);
+        allow create: if isAuthenticated();
+      }
+    }
+    
+    // WORKER PROFILES
+    match /workerProfiles/{workerId} {
+      allow read: if true;
+      allow create, update: if isOwner(workerId) || isAdmin();
+      allow delete: if isAdmin();
+      
+      // Granular skill rates sub-collection
+      match /skills/{skillId} {
+        allow read: if true;
+        allow write: if isOwner(workerId) || isAdmin();
+      }
+    }
+    
+    // DYNAMIC CATEGORIES & SKILLS (Admin-controlled)
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+      
+      match /skills/{skillId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+    }
+    
+    match /skills/{skillId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /rateUnits/{unitId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /suggestedRates/{rateId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // JOBS & APPLICATIONS
+    match /jobs/{jobId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid || isAdmin()
+      );
+      allow delete: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid || isAdmin()
+      );
+      
+      match /applications/{appId} {
+        allow read: if isAuthenticated() && (
+          get(/databases/$(database)/documents/jobs/$(jobId)).data.customerId == request.auth.uid ||
+          resource.data.workerId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isAuthenticated();
+        allow update: if isAuthenticated() && (
+          resource.data.workerId == request.auth.uid ||
+          get(/databases/$(database)/documents/jobs/$(jobId)).data.customerId == request.auth.uid ||
+          isAdmin()
+        );
+      }
+    }
+    
+    // USER LEDGERS (Direct Payment Accounting)
+    match /userLedgers/{ledgerId} {
+      allow read: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.workerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.workerId == request.auth.uid ||
+        isAdmin()
+      );
+      
+      match /transactions/{txId} {
+        allow read: if isAuthenticated() && (
+          get(/databases/$(database)/documents/userLedgers/$(ledgerId)).data.customerId == request.auth.uid ||
+          get(/databases/$(database)/documents/userLedgers/$(ledgerId)).data.workerId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isAuthenticated();
+        // Prevent deleting confirmed records
+        allow update: if isAuthenticated() && (
+          resource.data.confirmationStatus != 'CONFIRMED' || isAdmin()
+        );
+        allow delete: if isAdmin();
+      }
+    }
+    
+    // CHAT CONVERSATIONS
+    match /conversations/{convId} {
+      allow read, write: if isAuthenticated() && (
+        request.auth.uid in resource.data.participantIds ||
+        request.auth.uid in request.resource.data.participantIds ||
+        isAdmin()
+      );
+      
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() && (
+          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds ||
+          isAdmin()
+        );
+        allow create: if isAuthenticated() && (
+          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds
+        );
+        allow update, delete: if isAuthenticated() && (
+          resource.data.senderId == request.auth.uid || isAdmin()
+        );
+      }
+    }
+    
+    // ESTIMATES & BOQ
+    match /estimates/{estimateId} {
+      allow read, write: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        request.resource.data.customerId == request.auth.uid ||
+        isAdmin()
+      );
+    }
+    
+    // WORK AGREEMENTS & MILESTONES (Phase 5)
+    match /agreements/{agreementId} {
+      allow read: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.workerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.workerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ADMINS COLLECTION
+    match /admins/{adminId} {
+      allow read, write: if isAdmin();
+    }
+
+    // JOB APPLICATIONS (Top level or nested)
+    match /job_applications/{appId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // DAILY SITE LOGS
+    match /daily_site_logs/{logId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // DAILY HAZIRI & ATTENDANCE (Phase 6)
+    match /attendance/{attId} {
+      allow read, write: if isAuthenticated();
+    }
+    match /attendance_records/{attId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // ADVANCES & DIRECT PAYMENT RECEIPTS (Phase 6)
+    match /advances/{advId} {
+      allow read, write: if isAuthenticated();
+    }
+    match /advance_records/{advId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /receipts/{receiptId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+    match /payment_receipts/{receiptId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+
+    // SUBSCRIPTIONS & MONETIZATION (Phase 7)
+    match /subscriptions/{subId} {
+      allow read: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow write: if isAuthenticated() && (
+        request.resource.data.userId == request.auth.uid || isAdmin()
+      );
+    }
+
+    match /financialRecords/{recordId} {
+      allow read, write: if isAdmin();
+    }
+
+    // VERIFICATIONS, DISPUTES & FRAUD (Phase 8)
+    match /verifications/{verId} {
+      allow read: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /disputes/{disputeId} {
+      allow read: if isAuthenticated() && (
+        resource.data.complainantId == request.auth.uid ||
+        resource.data.respondentId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+
+    match /fraudAlerts/{alertId} {
+      allow read, write: if isAdmin();
+    }
+    match /fraud_alerts/{alertId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /cities/{cityId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // AUDIT LOGS
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated();
+      allow update, delete: if false; // Append-only audit logs
+    }
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated();
+      allow update, delete: if false; // Append-only audit logs
+    }
+
+    // SMART KAAM 2.0 - Rural Labour Bazar LLP Extensions
+    match /national_categories/{catId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /systemSettings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /shopkeepers/{shopId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+
+      match /inventory/{itemId} {
+        allow read: if true;
+        allow write: if isAuthenticated();
+      }
+      match /sales/{saleId} {
+        allow read, write: if isAuthenticated();
+      }
+      match /commissions/{commId} {
+        allow read, write: if isAuthenticated();
+      }
+    }
+
+    match /lb_groups/{groupId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    match /lb_group_applications/{appId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /organisations/{orgId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    match /organisation_vacancies/{vacId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    match /organisation_roster/{rosterId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // DYNAMIC TABS & MARKETPLACE EXTENSIONS
+    match /platform_tabs/{tabId} {
+      allow read, write: if true;
+    }
+
+    // DYNAMIC SITE SETTINGS & CMS CONFIGURATION (Hero, CTA, Branding, Contacts)
+    match /site_settings/{settingId} {
+      allow read, write: if true;
+    }
+
+    match /platform_settings/{settingId} {
+      allow read, write: if true;
+    }
+
+    match /marketplace_products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin() || isAuthenticated();
+    }
+
+    match /marketplace_suppliers/{supplierId} {
+      allow read: if true;
+      allow write: if isAdmin() || isAuthenticated();
+    }
+
+    match /chat_conversations/{convId} {
+      allow read, write: if isAuthenticated();
+      match /messages/{msgId} {
+        allow read, write: if isAuthenticated();
+      }
+    }
+
+    match /owner_financial_records/{recId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
+
