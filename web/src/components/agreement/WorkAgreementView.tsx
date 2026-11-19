@@ -11,12 +11,16 @@ import {
   DollarSign, 
   AlertCircle,
   PenTool,
-  ArrowRight
+  ArrowRight,
+  CreditCard,
+  Wallet
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { agreementService } from '../../services/agreementService';
-import { WorkAgreement } from '../../../../shared/types/agreement';
+import { platformBankingService } from '../../services/platformBankingService';
+import { PaymentCheckoutModal } from '../common/PaymentCheckoutModal';
+import { WorkAgreement, MilestoneStage } from '../../../../shared/types/agreement';
 
 interface WorkAgreementViewProps {
   initialAgreementId?: string;
@@ -32,6 +36,8 @@ export const WorkAgreementView: React.FC<WorkAgreementViewProps> = ({
 
   const [agreement, setAgreement] = useState<WorkAgreement | undefined>(undefined);
   const [signSuccessMessage, setSignSuccessMessage] = useState<string>('');
+  const [payingMilestone, setPayingMilestone] = useState<MilestoneStage | null>(null);
+  const [settlementMode, setSettlementMode] = useState(platformBankingService.getSettlementMode());
 
   useEffect(() => {
     const refreshData = () => {
@@ -41,7 +47,13 @@ export const WorkAgreementView: React.FC<WorkAgreementViewProps> = ({
 
     refreshData();
     const unsub = agreementService.subscribe(refreshData);
-    return () => unsub();
+    const unsubBank = platformBankingService.subscribe(() => {
+      setSettlementMode(platformBankingService.getSettlementMode());
+    });
+    return () => {
+      unsub();
+      unsubBank();
+    };
   }, [initialAgreementId]);
 
   if (!agreement) {
@@ -197,11 +209,42 @@ export const WorkAgreementView: React.FC<WorkAgreementViewProps> = ({
         <div className="space-y-3">
           <div className="flex items-center justify-between border-b pb-1">
             <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
-              3. Contract Consideration &amp; Direct Milestone Payments
+              {settlementMode === 'ESCROW_COMMISSION' 
+                ? (language === 'hi' ? '3. अनुबंध राशि व एस्क्रो माइलस्टोन भुगतान' : '3. Contract Consideration & Escrow Milestones')
+                : (language === 'hi' ? '3. अनुबंध राशि व सीधा माइलस्टोन भुगतान' : '3. Contract Consideration & Direct Milestone Payments')}
             </h3>
             <span className="text-sm font-extrabold text-amber-700">
               Total Agreed: ₹{agreement.totalAgreedAmount.toLocaleString('en-IN')}
             </span>
+          </div>
+
+          {/* Active Settlement Mode Notice */}
+          <div className={`p-3 rounded-xl border flex items-start space-x-2.5 text-xs ${
+            settlementMode === 'ESCROW_COMMISSION' 
+              ? 'bg-amber-50/80 border-amber-200 text-amber-900' 
+              : 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+          }`}>
+            {settlementMode === 'ESCROW_COMMISSION' ? (
+              <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+            ) : (
+              <Wallet className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
+            )}
+            <div className="space-y-0.5">
+              <p className="font-bold">
+                {settlementMode === 'ESCROW_COMMISSION' 
+                  ? (language === 'hi' ? '🛡️ प्लेटफ़ॉर्म एस्क्रो सुरक्षा सक्रिय (Platform Escrow Active)' : '🛡️ Platform Escrow Protection Active')
+                  : (language === 'hi' ? '🤝 सीधा कारीगर भुगतान सक्रिय (Direct Worker Settlement Active)' : '🤝 Direct Worker Settlement Active')}
+              </p>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                {settlementMode === 'ESCROW_COMMISSION'
+                  ? (language === 'hi' 
+                      ? 'ग्राहक का अग्रिम भुगतान प्लेटफ़ॉर्म (एडमिन) खाते में सुरक्षित रहता है। कार्य सत्यापन के बाद 5% प्लेटफ़ॉर्म कमीशन काटकर शेष राशि कारीगर के बैंक खाते में भेजी जाती है।'
+                      : 'Payment is held securely in platform escrow. Upon customer milestone verification, 5% platform commission is deducted and net payout is released to the worker.')
+                  : (language === 'hi'
+                      ? 'ग्राहक और कारीगर आपस में सीधा नकद या UPI द्वारा भुगतान तय करते हैं। सभी लेन-देन का विवरण लेजर वाउचर में सुरक्षित दर्ज होता है।'
+                      : 'Customer and worker settle directly via cash or UPI. All records are logged in the platform ledger vouchers.')}
+              </p>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -213,6 +256,7 @@ export const WorkAgreementView: React.FC<WorkAgreementViewProps> = ({
                   <th className="p-2.5 text-center">Target Days</th>
                   <th className="p-2.5 text-right">Agreed Payment</th>
                   <th className="p-2.5 text-center">Status</th>
+                  <th className="p-2.5 text-center">Action / Payment</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -232,6 +276,25 @@ export const WorkAgreementView: React.FC<WorkAgreementViewProps> = ({
                       }`}>
                         {m.status}
                       </span>
+                    </td>
+                    <td className="p-2.5 text-center">
+                      {m.status === 'VERIFIED' ? (
+                        <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          {language === 'hi' ? '✓ भुगतान संपन्न' : '✓ Settled'}
+                        </span>
+                      ) : settlementMode === 'ESCROW_COMMISSION' ? (
+                        <button
+                          onClick={() => setPayingMilestone(m)}
+                          className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px] rounded-lg transition shadow-sm inline-flex items-center space-x-1"
+                        >
+                          <CreditCard className="w-3 h-3" />
+                          <span>{language === 'hi' ? 'एस्क्रो में जमा करें' : 'Pay to Escrow'}</span>
+                        </button>
+                      ) : (
+                        <span className="text-[10px] text-slate-500 font-medium">
+                          {language === 'hi' ? 'सीधा भुगतान' : 'Direct Pay on Site'}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -314,6 +377,33 @@ export const WorkAgreementView: React.FC<WorkAgreementViewProps> = ({
           <span className="font-mono">Status: {agreement.status}</span>
         </div>
       </div>
+
+      {/* Escrow Payment Modal */}
+      {payingMilestone && (
+        <PaymentCheckoutModal
+          isOpen={!!payingMilestone}
+          onClose={() => setPayingMilestone(null)}
+          orderTitle={`${language === 'hi' ? 'चरण' : 'Stage'} ${payingMilestone.stageNumber}: ${payingMilestone.title}`}
+          baseAmount={payingMilestone.amount}
+          purposeType="ESCROW"
+          payeeName={agreement.workerName}
+          agreementId={agreement.id}
+          workerId={agreement.workerId}
+          workerName={agreement.workerName}
+          workerMobile={agreement.workerPhone}
+          jobTitle={agreement.workDescription}
+          onSuccess={(tx) => {
+            setPayingMilestone(null);
+            const displayAmt = (tx.grossAmount || tx.amount || 0).toLocaleString('en-IN');
+            setSignSuccessMessage(
+              language === 'hi'
+                ? `₹${displayAmt} का एस्क्रो अग्रिम भुगतान सफलता से जमा हुआ! UTR: ${tx.utrNumber}`
+                : `Escrow payment of ₹${displayAmt} deposited successfully! UTR: ${tx.utrNumber}`
+            );
+            setTimeout(() => setSignSuccessMessage(''), 5000);
+          }}
+        />
+      )}
     </div>
   );
 };

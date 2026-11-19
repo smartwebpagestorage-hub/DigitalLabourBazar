@@ -26,6 +26,11 @@ interface PaymentCheckoutModalProps {
   baseAmount: number;
   purposeType: 'SUBSCRIPTION' | 'JOB_FEE' | 'ESCROW' | 'WAGE';
   payeeName?: string;
+  agreementId?: string;
+  workerId?: string;
+  workerName?: string;
+  workerMobile?: string;
+  jobTitle?: string;
   onSuccess: (tx: PlatformTransaction) => void;
 }
 
@@ -36,6 +41,11 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
   baseAmount,
   purposeType,
   payeeName,
+  agreementId,
+  workerId,
+  workerName,
+  workerMobile,
+  jobTitle,
   onSuccess
 }) => {
   const { language } = useLanguage();
@@ -73,6 +83,11 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
     setIsSubmitting(true);
     try {
       const generatedUtr = method === 'ONLINE_GATEWAY' ? `PG-${Date.now().toString().slice(-8)}` : utrNumber.trim();
+      const isEscrow = purposeType === 'ESCROW';
+      const commPercent = config.platformCommissionPercent || 5.0;
+      const commAmount = isEscrow ? Math.round(totalAmount * (commPercent / 100)) : 0;
+      const netWorker = isEscrow ? (totalAmount - commAmount) : totalAmount;
+
       const tx = await platformBankingService.recordTransaction({
         type: purposeType === 'SUBSCRIPTION' 
           ? 'INBOUND_SUBSCRIPTION' 
@@ -84,12 +99,21 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
         gstAmount,
         paymentMethod: method,
         payerId: currentUser?.id || 'guest_user',
-        payerName: currentUser?.fullName || 'Valued User',
+        payerName: currentUser?.fullName || 'Valued Customer',
         payerMobile: currentUser?.mobileNumber || '98XXXXXXXX',
-        payeeName: payeeName || config.inbound.accountHolderName,
+        payeeId: workerId,
+        payeeName: workerName || payeeName || config.inbound.accountHolderName,
+        payeeMobile: workerMobile,
         utrNumber: generatedUtr,
-        status: 'SUCCESS', // Automatically approved in demo & verified flow
-        purpose: orderTitle
+        status: isEscrow ? 'ESCROW_HOLD' : 'SUCCESS',
+        purpose: orderTitle,
+        agreementId,
+        jobTitle: jobTitle || orderTitle,
+        grossAmount: totalAmount,
+        commissionAmount: commAmount,
+        netWorkerAmount: netWorker,
+        disputeStatus: 'NONE',
+        notes: isEscrow ? `Locked in Platform Escrow. Commission (${commPercent}%): ₹${commAmount}. Net to Worker: ₹${netWorker}.` : undefined
       });
 
       setCompletedTx(tx);

@@ -1,5 +1,5 @@
 /**
- * Platform Official Banking, UPI & Payment Gateway Configuration
+ * Platform Official Banking, UPI, Escrow & Dual Payment Mode Configuration
  * Stored in Firestore collection: 'platform_settings', doc: 'banking_config'
  * Transactions logged in: 'platform_transactions'
  */
@@ -7,15 +7,28 @@
 export type AccountType = 'CURRENT' | 'SAVINGS';
 export type PaymentGatewayProvider = 'RAZORPAY' | 'CASHFREE' | 'PAYU' | 'MANUAL_UPI_QR';
 export type PayoutMode = 'IMPS' | 'UPI' | 'NEFT' | 'MANUAL_OFFLINE';
+
+export type PaymentSettlementMode = 'ESCROW_COMMISSION' | 'DIRECT_WORKER_SETTLEMENT';
+
 export type TransactionType = 
   | 'INBOUND_SUBSCRIPTION' 
   | 'INBOUND_JOB_FEE' 
   | 'INBOUND_ESCROW' 
   | 'OUTBOUND_WAGE_PAYOUT' 
+  | 'DIRECT_PEER_SETTLEMENT'
   | 'OUTBOUND_REFUND';
 
 export type PaymentMethod = 'UPI_QR' | 'UPI_DIRECT' | 'BANK_TRANSFER' | 'ONLINE_GATEWAY' | 'CASH';
-export type TransactionStatus = 'SUCCESS' | 'PENDING_VERIFICATION' | 'FAILED' | 'REFUNDED';
+
+export type TransactionStatus = 
+  | 'SUCCESS' 
+  | 'ESCROW_HOLD' 
+  | 'PENDING_VERIFICATION' 
+  | 'FAILED' 
+  | 'DISPUTED' 
+  | 'REFUNDED';
+
+export type DisputeStatus = 'NONE' | 'DISPUTED' | 'RESOLVED_WORKER' | 'RESOLVED_CUSTOMER';
 
 export interface InboundBankConfig {
   accountHolderName: string; // e.g. "Labour Bazar National Marketplace LLP"
@@ -48,6 +61,8 @@ export interface OutboundBankConfig {
 
 export interface PlatformBankingConfig {
   id: string; // 'primary_banking'
+  settlementMode: PaymentSettlementMode; // 'ESCROW_COMMISSION' (Method 1) | 'DIRECT_WORKER_SETTLEMENT' (Method 2)
+  platformCommissionPercent: number; // e.g. 5% default commission
   inbound: InboundBankConfig;
   outbound: OutboundBankConfig;
   updatedAt: string;
@@ -58,19 +73,41 @@ export interface PlatformTransaction {
   id: string;
   invoiceNumber: string;
   type: TransactionType;
-  amount: number; // Final total amount in INR
+  amount: number; // Final total gross amount in INR
   baseAmount: number;
   gstAmount: number; // 18% GST where applicable
   paymentMethod: PaymentMethod;
+  
+  // Parties
   payerId: string;
   payerName: string;
   payerMobile: string;
   payeeId?: string;
   payeeName?: string;
+  payeeMobile?: string;
+  
+  // Reference & Verification
   utrNumber: string; // 12-digit UPI UTR or Bank Reference
   status: TransactionStatus;
-  purpose: string; // e.g. "Contractor Pro Subscription (1 Month)"
+  purpose: string; // e.g. "Advance Payment for Stage 1 Brickwork"
   notes?: string;
+
+  // Job & Escrow Specific Details
+  agreementId?: string;
+  jobTitle?: string;
+  grossAmount?: number;
+  commissionAmount?: number;
+  netWorkerAmount?: number;
+  payoutUtr?: string;
+  payoutDate?: string;
+
+  // Dispute Management & Auditing
+  disputeStatus?: DisputeStatus;
+  disputeReason?: string;
+  disputeNotes?: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+
   createdAt: string;
   verifiedAt?: string;
   verifiedBy?: string;
@@ -78,6 +115,8 @@ export interface PlatformTransaction {
 
 export const DEFAULT_PLATFORM_BANKING: PlatformBankingConfig = {
   id: 'primary_banking',
+  settlementMode: 'ESCROW_COMMISSION', // Method 1 Active by default!
+  platformCommissionPercent: 5.0, // 5% platform commission
   inbound: {
     accountHolderName: 'Labour Bazar National Marketplace LLP',
     bankName: 'HDFC Bank Ltd.',
@@ -106,4 +145,3 @@ export const DEFAULT_PLATFORM_BANKING: PlatformBankingConfig = {
   updatedAt: new Date().toISOString(),
   updatedBy: 'smart.webpage.storage@gmail.com'
 };
-

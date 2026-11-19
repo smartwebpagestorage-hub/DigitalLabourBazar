@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Landmark, 
   CreditCard, 
@@ -11,14 +11,22 @@ import {
   Copy, 
   Save, 
   ExternalLink,
-  ShieldCheck,
-  Building,
-  RefreshCw,
-  Search,
-  Filter,
-  Check,
-  X,
-  FileText
+  ShieldCheck, 
+  Building, 
+  RefreshCw, 
+  Search, 
+  Filter, 
+  Check, 
+  X, 
+  FileText,
+  Download,
+  Users,
+  UserCheck,
+  Percent,
+  Sliders,
+  DollarSign,
+  AlertTriangle,
+  HelpCircle
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
@@ -26,7 +34,9 @@ import { platformBankingService } from '../../services/platformBankingService';
 import { 
   PlatformBankingConfig, 
   PlatformTransaction, 
-  TransactionType 
+  PaymentSettlementMode,
+  TransactionStatus,
+  TransactionType
 } from '../../../../shared/types/platformBanking';
 import { auditService } from '../../services/auditService';
 
@@ -38,7 +48,10 @@ export const PlatformBankingManager: React.FC = () => {
   const [config, setConfig] = useState<PlatformBankingConfig>(platformBankingService.getBankingConfig());
   const [transactions, setTransactions] = useState<PlatformTransaction[]>(platformBankingService.getAllTransactions());
   
-  // Local edit states
+  // Commission inline edit
+  const [commissionInput, setCommissionInput] = useState<number>(config.platformCommissionPercent || 5.0);
+
+  // Local edit states for banking
   const [isEditingInbound, setIsEditingInbound] = useState(false);
   const [inboundForm, setInboundForm] = useState(config.inbound);
 
@@ -46,14 +59,31 @@ export const PlatformBankingManager: React.FC = () => {
   const [outboundForm, setOutboundForm] = useState(config.outbound);
 
   // Active sub-tab
-  const [activeTab, setActiveTab] = useState<'inbound' | 'outbound' | 'gateway' | 'transactions'>('inbound');
+  const [activeTab, setActiveTab] = useState<
+    'master_ledger' | 'worker_reports' | 'customer_reports' | 'disputes' | 'inbound' | 'outbound'
+  >('master_ledger');
 
-  // Transaction filters
+  // Master Transaction filters
   const [txSearchQuery, setTxSearchQuery] = useState('');
   const [txTypeFilter, setTxTypeFilter] = useState<string>('ALL');
   const [txStatusFilter, setTxStatusFilter] = useState<string>('ALL');
 
-  // Copy feedback
+  // Worker-wise selection
+  const [selectedWorkerId, setSelectedWorkerId] = useState<string>('ALL');
+
+  // Customer-wise selection
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>('ALL');
+
+  // Dispute modal / resolution state
+  const [selectedTxForDispute, setSelectedTxForDispute] = useState<PlatformTransaction | null>(null);
+  const [disputeReasonInput, setDisputeReasonInput] = useState('');
+  const [disputeResolutionNotes, setDisputeResolutionNotes] = useState('');
+
+  // Payout release modal
+  const [selectedTxForPayout, setSelectedTxForPayout] = useState<PlatformTransaction | null>(null);
+  const [payoutUtrInput, setPayoutUtrInput] = useState('');
+
+  // Copy feedback & Notifications
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [notification, setNotification] = useState<string | null>(null);
 
@@ -61,6 +91,7 @@ export const PlatformBankingManager: React.FC = () => {
     const unsub = platformBankingService.subscribe(() => {
       const c = platformBankingService.getBankingConfig();
       setConfig(c);
+      setCommissionInput(c.platformCommissionPercent || 5.0);
       setInboundForm(c.inbound);
       setOutboundForm(c.outbound);
       setTransactions(platformBankingService.getAllTransactions());
@@ -74,6 +105,36 @@ export const PlatformBankingManager: React.FC = () => {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
+  const handleToggleMode = async (newMode: PaymentSettlementMode) => {
+    await platformBankingService.toggleSettlementMode(newMode, currentUser?.email || 'admin');
+    await auditService.logAdminAction(
+      'UPDATE_BANKING_CONFIG',
+      'SYSTEM',
+      'settlement_mode',
+      `Payment settlement mode switched to: ${newMode}`,
+      'Super Admin'
+    );
+    setNotification(
+      isHi 
+        ? `भुगतान व्यवस्था मोड सफलतापूर्वक बदला गया: ${newMode === 'ESCROW_COMMISSION' ? 'कंपनी एस्क्रो व कमीशन मॉडल' : 'सीधा कामगार भुगतान मॉडल'}`
+        : `Payment settlement mode switched to: ${newMode}`
+    );
+    setTimeout(() => setNotification(null), 4000);
+  };
+
+  const handleSaveCommission = async () => {
+    const val = Number(commissionInput);
+    if (isNaN(val) || val < 0 || val > 100) {
+      alert(isHi ? 'कृपया 0 से 100% के बीच मान्य कमीशन दर दर्ज करें।' : 'Enter a valid percentage between 0 and 100.');
+      return;
+    }
+    await platformBankingService.updateCommissionPercent(val, currentUser?.email || 'admin');
+    setNotification(
+      isHi ? `प्लेटफॉर्म कमीशन दर ₹${val}% पर अपडेट कर दी गई!` : `Commission rate updated to ${val}%!`
+    );
+    setTimeout(() => setNotification(null), 3500);
+  };
+
   const handleSaveInbound = async (e: React.FormEvent) => {
     e.preventDefault();
     const updated: PlatformBankingConfig = {
@@ -85,13 +146,11 @@ export const PlatformBankingManager: React.FC = () => {
       'UPDATE_BANKING_CONFIG',
       'SYSTEM',
       'inbound_bank',
-      `Inbound bank account updated: ${inboundForm.bankName} - A/C ${inboundForm.accountNumber}, UPI: ${inboundForm.primaryUpiId}`,
+      `Inbound bank updated: ${inboundForm.bankName} - A/C ${inboundForm.accountNumber}, UPI: ${inboundForm.primaryUpiId}`,
       'Inbound Bank'
     );
     setIsEditingInbound(false);
-    setNotification(
-      isHi ? 'आवक बैंक खाता व UPI विवरण सफलतापूर्वक अपडेट हुआ!' : 'Inbound bank and UPI details updated successfully!'
-    );
+    setNotification(isHi ? 'आवक बैंक खाता व UPI विवरण अपडेट हुआ!' : 'Inbound bank & UPI updated!');
     setTimeout(() => setNotification(null), 3500);
   };
 
@@ -102,690 +161,1006 @@ export const PlatformBankingManager: React.FC = () => {
       outbound: outboundForm
     };
     await platformBankingService.updateBankingConfig(updated, currentUser?.email || 'admin');
-    await auditService.logAdminAction(
-      'UPDATE_PAYOUT_CONFIG',
-      'SYSTEM',
-      'outbound_bank',
-      `Outbound payout account updated: Mode ${outboundForm.payoutMode}, Auto: ${outboundForm.autoPayoutEnabled}, Limit: ₹${outboundForm.dailyDisbursementLimit}`,
-      'Outbound Payouts'
-    );
     setIsEditingOutbound(false);
+    setNotification(isHi ? 'जावक पेआउट खाता नियम अपडेट हुए!' : 'Outbound payout rules updated!');
+    setTimeout(() => setNotification(null), 3500);
+  };
+
+  const handleVerifyTx = async (tx: PlatformTransaction, status: TransactionStatus) => {
+    await platformBankingService.verifyTransaction(tx.id, currentUser?.email || 'admin', status);
     setNotification(
-      isHi ? 'जावक निकासी व मजदूरी वितरण खाता अपडेट हुआ!' : 'Outbound disbursement account rules updated successfully!'
+      isHi ? `ट्रांजेक्शन #${tx.invoiceNumber} स्थिति: ${status}` : `Transaction #${tx.invoiceNumber} status: ${status}`
     );
     setTimeout(() => setNotification(null), 3500);
   };
 
-  const handleVerifyTx = async (tx: PlatformTransaction, status: 'SUCCESS' | 'FAILED') => {
-    await platformBankingService.verifyTransaction(tx.id, currentUser?.email || 'admin', status);
-    await auditService.logAdminAction(
-      'VERIFY_TRANSACTION',
-      'RECEIPT',
-      tx.id,
-      `Transaction ${tx.invoiceNumber} (${tx.purpose}, ₹${tx.amount}, UTR: ${tx.utrNumber}) marked as ${status}`,
-      tx.invoiceNumber
+  const handleConfirmWorkerPayout = async () => {
+    if (!selectedTxForPayout) return;
+    await platformBankingService.releaseWorkerPayout(
+      selectedTxForPayout.id, 
+      payoutUtrInput || `PAY-${Date.now()}`, 
+      currentUser?.email || 'admin'
     );
     setNotification(
       isHi 
-        ? `ट्रांजेक्शन #${tx.invoiceNumber} (UTR: ${tx.utrNumber}) ${status === 'SUCCESS' ? 'सत्यापित' : 'अस्वीकृत'} किया गया!` 
-        : `Transaction #${tx.invoiceNumber} marked as ${status}!`
+        ? `₹${selectedTxForPayout.netWorkerAmount} का शुद्ध भुगतान कामगार (${selectedTxForPayout.payeeName}) को जारी किया गया!`
+        : `Payout of ₹${selectedTxForPayout.netWorkerAmount} released to ${selectedTxForPayout.payeeName}!`
     );
-    setTimeout(() => setNotification(null), 3500);
+    setSelectedTxForPayout(null);
+    setPayoutUtrInput('');
+    setTimeout(() => setNotification(null), 4000);
   };
 
-  // Filtered transactions
-  const filteredTransactions = transactions.filter((tx) => {
-    if (txSearchQuery) {
-      const q = txSearchQuery.toLowerCase();
-      const match = 
-        tx.invoiceNumber.toLowerCase().includes(q) ||
-        tx.payerName.toLowerCase().includes(q) ||
-        tx.utrNumber.toLowerCase().includes(q) ||
-        tx.purpose.toLowerCase().includes(q);
-      if (!match) return false;
-    }
-    if (txTypeFilter !== 'ALL' && tx.type !== txTypeFilter) return false;
-    if (txStatusFilter !== 'ALL' && tx.status !== txStatusFilter) return false;
-    return true;
-  });
+  const handleOpenDispute = async () => {
+    if (!selectedTxForDispute || !disputeReasonInput.trim()) return;
+    await platformBankingService.markDispute(
+      selectedTxForDispute.id, 
+      disputeReasonInput.trim(), 
+      currentUser?.email || 'admin'
+    );
+    setNotification(
+      isHi ? `ट्रांजेक्शन #${selectedTxForDispute.invoiceNumber} पर विवाद दर्ज किया गया। राशि एस्क्रो में सुरक्षित है।` : `Dispute marked on transaction #${selectedTxForDispute.invoiceNumber}`
+    );
+    setSelectedTxForDispute(null);
+    setDisputeReasonInput('');
+    setTimeout(() => setNotification(null), 4000);
+  };
 
-  const totalInbound = transactions
-    .filter(t => t.type.startsWith('INBOUND') && t.status === 'SUCCESS')
-    .reduce((sum, t) => sum + t.amount, 0);
+  const handleResolveDispute = async (txId: string, resolution: 'RESOLVED_WORKER' | 'RESOLVED_CUSTOMER') => {
+    await platformBankingService.resolveDispute(
+      txId, 
+      resolution, 
+      disputeResolutionNotes.trim() || 'Admin mediated resolution', 
+      currentUser?.email || 'admin'
+    );
+    setNotification(
+      isHi 
+        ? `विवाद का निस्तारण किया गया: ${resolution === 'RESOLVED_WORKER' ? 'कामगार को भुगतान जारी' : 'ग्राहक को रिफंड'}`
+        : `Dispute resolved (${resolution})`
+    );
+    setDisputeResolutionNotes('');
+    setTimeout(() => setNotification(null), 4000);
+  };
 
-  const totalOutbound = transactions
-    .filter(t => t.type.startsWith('OUTBOUND') && t.status === 'SUCCESS')
-    .reduce((sum, t) => sum + t.amount, 0);
+  // Filtered Master Transactions
+  const filteredTransactions = useMemo(() => {
+    return transactions.filter((tx) => {
+      if (txSearchQuery) {
+        const q = txSearchQuery.toLowerCase();
+        const match = 
+          tx.invoiceNumber.toLowerCase().includes(q) ||
+          (tx.payerName && tx.payerName.toLowerCase().includes(q)) ||
+          (tx.payeeName && tx.payeeName.toLowerCase().includes(q)) ||
+          (tx.utrNumber && tx.utrNumber.toLowerCase().includes(q)) ||
+          (tx.agreementId && tx.agreementId.toLowerCase().includes(q)) ||
+          (tx.purpose && tx.purpose.toLowerCase().includes(q));
+        if (!match) return false;
+      }
+      if (txTypeFilter !== 'ALL' && tx.type !== txTypeFilter) return false;
+      if (txStatusFilter !== 'ALL' && tx.status !== txStatusFilter) return false;
+      return true;
+    });
+  }, [transactions, txSearchQuery, txTypeFilter, txStatusFilter]);
+
+  // Unique Workers list with metrics
+  const uniqueWorkers = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; mobile?: string; txs: PlatformTransaction[] }>();
+    transactions.forEach(t => {
+      if (t.payeeName) {
+        const key = t.payeeId || t.payeeName;
+        if (!map.has(key)) {
+          map.set(key, { id: key, name: t.payeeName, mobile: t.payeeMobile, txs: [] });
+        }
+        map.get(key)!.txs.push(t);
+      }
+    });
+    return Array.from(map.values());
+  }, [transactions]);
+
+  // Unique Customers list with metrics
+  const uniqueCustomers = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; mobile?: string; txs: PlatformTransaction[] }>();
+    transactions.forEach(t => {
+      if (t.payerName) {
+        const key = t.payerId || t.payerName;
+        if (!map.has(key)) {
+          map.set(key, { id: key, name: t.payerName, mobile: t.payerMobile, txs: [] });
+        }
+        map.get(key)!.txs.push(t);
+      }
+    });
+    return Array.from(map.values());
+  }, [transactions]);
+
+  // Worker-wise transactions
+  const workerFilteredTxs = useMemo(() => {
+    if (selectedWorkerId === 'ALL') return transactions.filter(t => !!t.payeeName);
+    return transactions.filter(t => (t.payeeId === selectedWorkerId || t.payeeName === selectedWorkerId));
+  }, [transactions, selectedWorkerId]);
+
+  // Customer-wise transactions
+  const customerFilteredTxs = useMemo(() => {
+    if (selectedCustomerId === 'ALL') return transactions.filter(t => !!t.payerName);
+    return transactions.filter(t => (t.payerId === selectedCustomerId || t.payerName === selectedCustomerId));
+  }, [transactions, selectedCustomerId]);
+
+  // Disputed transactions
+  const disputedTransactions = useMemo(() => {
+    return transactions.filter(t => t.status === 'DISPUTED' || t.disputeStatus === 'DISPUTED');
+  }, [transactions]);
+
+  // Financial KPI Aggregations
+  const totalEscrowLocked = transactions
+    .filter(t => t.type === 'INBOUND_ESCROW' && t.status === 'ESCROW_HOLD')
+    .reduce((sum, t) => sum + (t.grossAmount || t.amount), 0);
+
+  const totalCommissionEarned = transactions
+    .filter(t => t.commissionAmount)
+    .reduce((sum, t) => sum + (t.commissionAmount || 0), 0);
+
+  const totalPayoutsReleased = transactions
+    .filter(t => t.payoutUtr || (t.type === 'INBOUND_ESCROW' && t.status === 'SUCCESS'))
+    .reduce((sum, t) => sum + (t.netWorkerAmount || t.amount), 0);
 
   return (
     <div className="space-y-6">
-      {/* Top Banner & Summary Cards */}
-      <div className="bg-gradient-to-r from-blue-900 via-sky-950 to-indigo-950 text-white p-6 rounded-3xl shadow-lg border border-sky-800">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center space-x-2 text-xs font-bold text-sky-300 uppercase tracking-wider">
-              <Landmark className="w-4 h-4 text-emerald-400" />
-              <span>{isHi ? 'प्लेटफॉर्म आधिकारिक बैंक खाता व UPI पेमेंट गेटवे' : 'Official Platform Banking & UPI Gateway'}</span>
-              <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded text-[10px]">
-                {config.inbound.paymentGateway.isLiveMode ? 'LIVE MODE' : 'TEST / SANDBOX MODE'}
-              </span>
+      
+      {/* ========================================================================= */}
+      {/* 1. MASTER TOGGLE CARD: METHOD 1 (ESCROW) VS METHOD 2 (DIRECT WORKER SETTLEMENT) */}
+      {/* ========================================================================= */}
+      <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-blue-950 text-white p-6 rounded-3xl shadow-xl border-2 border-sky-500/40 relative overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center space-x-2 bg-sky-500/20 text-sky-300 border border-sky-400/30 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+              <Sliders className="w-3.5 h-3.5 text-amber-400" />
+              <span>{isHi ? 'मास्टर भुगतान व्यवस्था नियंत्रण (Dual Settlement Engine)' : 'Dual Payment Settlement Engine'}</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black mt-1">
-              {isHi ? 'वित्तीय लेनदेन, आवक-जावक खाता एवं गेटवे नियंत्रण' : 'Treasury, Settlement Accounts & Payment Gateway'}
+            
+            <h2 className="text-xl sm:text-2xl font-black text-white">
+              {isHi ? 'एडवांस भुगतान व कमीशन व्यवस्था मोड' : 'Payment Mode & Commission Switch'}
             </h2>
-            <p className="text-xs text-sky-200 mt-1 max-w-2xl leading-relaxed">
-              {isHi 
-                ? 'यहाँ से वह बैंक खाता और UPI आईडी प्रबंधित करें जहाँ ग्राहकों/ठेकेदारों से भुगतान प्राप्त होगा (आवक) और जहाँ से कामगारों को दैनिक मजदूरी का भुगतान होगा (जावक)।' 
-                : 'Configure platform inbound collection bank account, UPI ID & QR code, payment gateways, and outbound worker wage payout engine.'}
+            
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {config.settlementMode === 'ESCROW_COMMISSION' ? (
+                <span>
+                  🛡️ <strong>{isHi ? 'तरीका 1 सक्रिय है (Platform Escrow & Commission):' : 'Method 1 Active (Escrow):'}</strong> {isHi ? 'ग्राहक का एडवांस पैसा पहले कंपनी/एडमिन के आधिकारिक खाते में जमा होता है। काम पूरा होने पर एडमिन कमीशन काटकर कामगार को भुगतान करता है।' : 'Customer advances go to Admin account. Admin deducts platform commission and disburses net earnings to worker.'}
+                </span>
+              ) : (
+                <span>
+                  🤝 <strong>{isHi ? 'तरीका 2 सक्रिय है (Direct Worker Settlement):' : 'Method 2 Active (Direct):'}</strong> {isHi ? 'ग्राहक सीधे कामगार के व्यक्तिगत UPI या नकद में भुगतान करता है। ऐप में डिजिटल रसीद दर्ज होती है और एडमिन केवल जॉब पोस्टिंग फ़ीस लेता है।' : 'Customer pays directly to worker via UPI/Cash. Digital ledger voucher is generated, 0% escrow liability.'}
+                </span>
+              )}
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                const c = platformBankingService.getBankingConfig();
-                setConfig(c);
-                setTransactions(platformBankingService.getAllTransactions());
-              }}
-              className="px-3.5 py-2 bg-sky-800/80 hover:bg-sky-700 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{isHi ? 'रिफ्रेश' : 'Refresh'}</span>
-            </button>
+          {/* Toggle Button Box */}
+          <div className="bg-slate-900/90 p-4 rounded-2xl border border-sky-400/40 space-y-3 shrink-0">
+            <span className="text-[11px] font-bold text-sky-200 block text-center uppercase tracking-wider">
+              {isHi ? 'मोड चुनें (Click to Switch):' : 'Select Active System:'}
+            </span>
+
+            <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-700">
+              <button
+                type="button"
+                onClick={() => handleToggleMode('ESCROW_COMMISSION')}
+                className={`px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer ${
+                  config.settlementMode === 'ESCROW_COMMISSION'
+                    ? 'bg-blue-600 text-white shadow-md ring-2 ring-blue-300'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>{isHi ? 'तरीका 1: एस्क्रो व कमीशन' : 'Method 1: Escrow'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleToggleMode('DIRECT_WORKER_SETTLEMENT')}
+                className={`px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer ${
+                  config.settlementMode === 'DIRECT_WORKER_SETTLEMENT'
+                    ? 'bg-emerald-600 text-white shadow-md ring-2 ring-emerald-300'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                <Users className="w-4 h-4 text-amber-300" />
+                <span>{isHi ? 'तरीका 2: सीधा भुगतान' : 'Method 2: Direct'}</span>
+              </button>
+            </div>
+
+            {/* Platform Commission Percent Configurator */}
+            <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center space-x-1 text-slate-300 font-semibold">
+                <Percent className="w-3.5 h-3.5 text-amber-400" />
+                <span>{isHi ? 'प्लेटफॉर्म कमीशन दर:' : 'Commission:'}</span>
+              </div>
+              <div className="flex items-center space-x-1.5">
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={commissionInput}
+                  onChange={(e) => setCommissionInput(Number(e.target.value))}
+                  className="w-16 px-2 py-1 bg-slate-950 border border-slate-700 rounded-lg text-right font-mono font-bold text-amber-300 text-xs focus:ring-1 focus:ring-sky-400"
+                />
+                <span className="font-bold text-slate-300">%</span>
+                <button
+                  type="button"
+                  onClick={handleSaveCommission}
+                  className="px-2 py-1 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-[11px] transition"
+                  title="Save Commission"
+                >
+                  सेव
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* 3 Metric Pills */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5 pt-4 border-t border-sky-800/60">
+        {/* 3 Live Treasury Stat Pills */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-5 border-t border-sky-800/60">
           <div className="bg-white/10 backdrop-blur-xs p-3.5 rounded-2xl border border-white/10">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-sky-200 uppercase">
-                {isHi ? 'कुल आवक संग्रह (Inflow)' : 'Total Inflow (Collections)'}
-              </span>
-              <ArrowDownLeft className="w-4 h-4 text-emerald-400" />
-            </div>
-            <p className="text-xl sm:text-2xl font-black text-emerald-400 mt-1">
-              ₹{totalInbound.toLocaleString('en-IN')}
-            </p>
-            <p className="text-[10px] text-slate-300 mt-0.5">
-              {isHi ? 'सदस्यता शुल्क व सत्यापित जॉब्स' : 'Subscriptions, job listings & escrow'}
-            </p>
+            <span className="text-[11px] text-sky-200 block">{isHi ? '🔒 एस्क्रो में सुरक्षित जमा (Escrow Locked)' : 'Escrow Funds Held'}</span>
+            <span className="text-xl font-black text-amber-300 font-mono mt-0.5 block">₹{totalEscrowLocked.toLocaleString('en-IN')}</span>
+            <span className="text-[10px] text-sky-300 block">{isHi ? 'काम पूरा होने पर कामगारों को देय' : 'Pending stage signoffs'}</span>
           </div>
 
           <div className="bg-white/10 backdrop-blur-xs p-3.5 rounded-2xl border border-white/10">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-sky-200 uppercase">
-                {isHi ? 'कुल जावक भुगतान (Outflow)' : 'Total Outflow (Disbursements)'}
-              </span>
-              <ArrowUpRight className="w-4 h-4 text-amber-400" />
-            </div>
-            <p className="text-xl sm:text-2xl font-black text-amber-300 mt-1">
-              ₹{totalOutbound.toLocaleString('en-IN')}
-            </p>
-            <p className="text-[10px] text-slate-300 mt-0.5">
-              {isHi ? 'मजदूरों की दैनिक हाजिरी व रिफंड' : 'Worker wages & verified refunds'}
-            </p>
+            <span className="text-[11px] text-sky-200 block">{isHi ? '💰 कंपनी कमीशन कमाई (Net Commission)' : 'Total Commission Earned'}</span>
+            <span className="text-xl font-black text-emerald-400 font-mono mt-0.5 block">₹{totalCommissionEarned.toLocaleString('en-IN')}</span>
+            <span className="text-[10px] text-emerald-300 block">{isHi ? 'कंपनी का शुद्ध लाभ' : 'Platform profit retainage'}</span>
           </div>
 
           <div className="bg-white/10 backdrop-blur-xs p-3.5 rounded-2xl border border-white/10">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-sky-200 uppercase">
-                {isHi ? 'वर्तमान निकासी कोष शेष' : 'Disbursement Reserve'}
-              </span>
-              <Landmark className="w-4 h-4 text-sky-300" />
-            </div>
-            <p className="text-xl sm:text-2xl font-black text-white mt-1">
-              ₹{config.outbound.currentBalance.toLocaleString('en-IN')}
-            </p>
-            <p className="text-[10px] text-slate-300 mt-0.5">
-              {isHi ? 'दैनिक सीमा: ₹' + (config.outbound.dailyDisbursementLimit / 100000) + ' लाख' : 'Daily Payout Cap: ₹' + config.outbound.dailyDisbursementLimit}
-            </p>
+            <span className="text-[11px] text-sky-200 block">{isHi ? '🚀 कामगारों को वितरित राशि (Released Payouts)' : 'Disbursed to Workers'}</span>
+            <span className="text-xl font-black text-sky-200 font-mono mt-0.5 block">₹{totalPayoutsReleased.toLocaleString('en-IN')}</span>
+            <span className="text-[10px] text-sky-300 block">{isHi ? 'सत्यापित कामगार बैंक/UPI पेआउट' : 'Via IMPS/UPI reference'}</span>
           </div>
         </div>
       </div>
 
       {notification && (
-        <div className="bg-emerald-500/10 border border-emerald-500/40 text-emerald-800 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="bg-emerald-50 border-2 border-emerald-400 text-emerald-900 p-4 rounded-2xl font-bold text-xs flex items-center space-x-2 shadow-sm animate-in fade-in">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
           <span>{notification}</span>
         </div>
       )}
 
-      {/* Sub Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-sky-200 pb-2">
+      {/* ========================================================================= */}
+      {/* 2. SUB-NAVIGATION TABS */}
+      {/* ========================================================================= */}
+      <div className="flex items-center space-x-2 border-b border-slate-200 overflow-x-auto pb-1 text-xs font-bold">
         <button
-          onClick={() => setActiveTab('inbound')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition shadow-2xs ${
-            activeTab === 'inbound'
-              ? 'bg-blue-600 text-white'
-              : 'bg-white text-slate-700 hover:bg-sky-50 border border-sky-200'
+          onClick={() => setActiveTab('master_ledger')}
+          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+            activeTab === 'master_ledger'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <ArrowDownLeft className="w-3.5 h-3.5" />
-          <span>{isHi ? '📥 आवक खाता व UPI (Inbound)' : '📥 Inbound Bank & UPI'}</span>
+          <FileText className="w-4 h-4" />
+          <span>{isHi ? 'समग्र भुगतान बहीखाता (Master Combined)' : 'Master Ledger'}</span>
+          <span className="bg-white/20 px-2 py-0.5 rounded-full text-[10px]">{transactions.length}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('worker_reports')}
+          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+            activeTab === 'worker_reports'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <UserCheck className="w-4 h-4 text-emerald-400" />
+          <span>{isHi ? 'कामगार-वार रिपोर्ट (Worker-Wise)' : 'Worker-Wise'}</span>
+          <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px]">{uniqueWorkers.length}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('customer_reports')}
+          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+            activeTab === 'customer_reports'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Users className="w-4 h-4 text-sky-400" />
+          <span>{isHi ? 'ग्राहक-वार रिपोर्ट (Customer-Wise)' : 'Customer-Wise'}</span>
+          <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px]">{uniqueCustomers.length}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('disputes')}
+          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+            activeTab === 'disputes'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'text-rose-700 bg-rose-50 hover:bg-rose-100'
+          }`}
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-300" />
+          <span>{isHi ? 'विवाद निवारण केंद्र (Disputes)' : 'Disputes'}</span>
+          {disputedTransactions.length > 0 && (
+            <span className="bg-white text-rose-700 px-2 py-0.5 rounded-full text-[10px] font-black">{disputedTransactions.length}</span>
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab('inbound')}
+          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+            activeTab === 'inbound'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <CreditCard className="w-4 h-4" />
+          <span>{isHi ? 'आवक बैंक खाता व UPI' : 'Inbound Setup'}</span>
         </button>
 
         <button
           onClick={() => setActiveTab('outbound')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition shadow-2xs ${
+          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
             activeTab === 'outbound'
-              ? 'bg-blue-600 text-white'
-              : 'bg-white text-slate-700 hover:bg-sky-50 border border-sky-200'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <ArrowUpRight className="w-3.5 h-3.5" />
-          <span>{isHi ? '📤 जावक मजदूरी वितरण (Outbound)' : '📤 Outbound Wage Payouts'}</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('gateway')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition shadow-2xs ${
-            activeTab === 'gateway'
-              ? 'bg-blue-600 text-white'
-              : 'bg-white text-slate-700 hover:bg-sky-50 border border-sky-200'
-          }`}
-        >
-          <CreditCard className="w-3.5 h-3.5" />
-          <span>{isHi ? '⚙️ पेमेंट गेटवे (Razorpay/Cashfree)' : '⚙️ Payment Gateway API'}</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('transactions')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition shadow-2xs ${
-            activeTab === 'transactions'
-              ? 'bg-blue-600 text-white'
-              : 'bg-white text-slate-700 hover:bg-sky-50 border border-sky-200'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5" />
-          <span>{isHi ? '🧾 लेनदेन लेजर व UTR सत्यापन' : '🧾 Transactions Ledger'}</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-sky-100 text-blue-900 font-bold">
-            {transactions.length}
-          </span>
+          <ArrowUpRight className="w-4 h-4" />
+          <span>{isHi ? 'जावक पेआउट खाता' : 'Outbound Setup'}</span>
         </button>
       </div>
 
       {/* ========================================================================= */}
-      {/* 1. INBOUND BANK ACCOUNT & UPI QR CONFIGURATION */}
+      {/* 3. TAB 1: MASTER COMBINED PAYMENT LEDGER */}
       {/* ========================================================================= */}
-      {activeTab === 'inbound' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left: Account Details & Edit Form */}
-          <div className="lg:col-span-2 bg-white rounded-2xl border border-sky-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4 border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">
-                  {isHi ? 'आधिकारिक भुगतान प्राप्ति बैंक खाता (Inbound Account)' : 'Official Collection Bank Account (Inbound)'}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {isHi ? 'ग्राहक, ठेकेदार व सदस्य इस खाते व UPI में सीधा भुगतान भेजते हैं।' : 'Where customers and members transfer subscription and job fees.'}
-                </p>
-              </div>
-
-              {!isEditingInbound ? (
-                <button
-                  onClick={() => setIsEditingInbound(true)}
-                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition"
-                >
-                  {isHi ? 'खाता बदलें / एडिट करें' : 'Edit Account'}
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    setInboundForm(config.inbound);
-                    setIsEditingInbound(false);
-                  }}
-                  className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-lg transition"
-                >
-                  {isHi ? 'रद्द करें' : 'Cancel'}
-                </button>
-              )}
+      {activeTab === 'master_ledger' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base flex items-center space-x-2">
+                <FileText className="w-5 h-5 text-blue-600" />
+                <span>{isHi ? 'समग्र प्लेटफॉर्म भुगतान बहीखाता (Master Combined Ledger)' : 'All Financial Transactions'}</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isHi ? 'सभी एडवांस, एस्क्रो, कमीशन, पेआउट और सब्सक्रिप्शन का संपूर्ण बहीखाता (All Payments)' : 'Unified financial transaction trail for disputes, audits, and payouts.'}
+              </p>
             </div>
 
-            {!isEditingInbound ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-3.5 bg-sky-50/60 rounded-xl border border-sky-200/80">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase block mb-1">
-                    {isHi ? 'खाता धारक का नाम (Beneficiary Name)' : 'Beneficiary Name'}
-                  </span>
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900 text-sm">{config.inbound.accountHolderName}</span>
-                    <button
-                      onClick={() => handleCopy(config.inbound.accountHolderName, 'holder')}
-                      className="text-blue-600 hover:text-blue-800 p-1"
-                      title="Copy"
-                    >
-                      {copiedKey === 'holder' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-sky-50/60 rounded-xl border border-sky-200/80">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase block mb-1">
-                    {isHi ? 'बैंक का नाम व शाखा' : 'Bank Name & Branch'}
-                  </span>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="font-bold text-slate-900 text-sm block">{config.inbound.bankName}</span>
-                      <span className="text-[11px] text-slate-600">{config.inbound.branchName}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-sky-50/60 rounded-xl border border-sky-200/80">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase block mb-1">
-                    {isHi ? 'खाता संख्या (Account Number)' : 'Account Number'}
-                  </span>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-slate-900 text-sm">{config.inbound.accountNumber}</span>
-                    <button
-                      onClick={() => handleCopy(config.inbound.accountNumber, 'acc')}
-                      className="text-blue-600 hover:text-blue-800 p-1"
-                      title="Copy"
-                    >
-                      {copiedKey === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-sky-50/60 rounded-xl border border-sky-200/80">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase block mb-1">
-                    {isHi ? 'IFSC कोड' : 'IFSC Code'}
-                  </span>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-slate-900 text-sm">{config.inbound.ifscCode}</span>
-                    <button
-                      onClick={() => handleCopy(config.inbound.ifscCode, 'ifsc')}
-                      className="text-blue-600 hover:text-blue-800 p-1"
-                      title="Copy"
-                    >
-                      {copiedKey === 'ifsc' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-sky-50/60 rounded-xl border border-sky-200/80">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase block mb-1">
-                    {isHi ? 'प्राथमिक UPI आईडी (VPA)' : 'Primary Platform UPI ID'}
-                  </span>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-blue-900 text-sm">{config.inbound.primaryUpiId}</span>
-                    <button
-                      onClick={() => handleCopy(config.inbound.primaryUpiId, 'upi')}
-                      className="text-blue-600 hover:text-blue-800 p-1"
-                      title="Copy"
-                    >
-                      {copiedKey === 'upi' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-sky-50/60 rounded-xl border border-sky-200/80">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase block mb-1">
-                    {isHi ? 'खाता प्रकार' : 'Account Type'}
-                  </span>
-                  <span className="font-bold text-slate-800">
-                    {config.inbound.accountType === 'CURRENT' ? 'CURRENT ACCOUNT (चालू खाता)' : 'SAVINGS ACCOUNT (बचत खाता)'}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleSaveInbound} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      {isHi ? 'खाता धारक का नाम *' : 'Beneficiary Account Holder Name *'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={inboundForm.accountHolderName}
-                      onChange={(e) => setInboundForm({ ...inboundForm, accountHolderName: e.target.value })}
-                      className="w-full px-3 py-2 border rounded-xl font-medium focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      {isHi ? 'बैंक का नाम *' : 'Bank Name *'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={inboundForm.bankName}
-                      onChange={(e) => setInboundForm({ ...inboundForm, bankName: e.target.value })}
-                      className="w-full px-3 py-2 border rounded-xl font-medium focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      {isHi ? 'खाता संख्या (A/C No) *' : 'Account Number *'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={inboundForm.accountNumber}
-                      onChange={(e) => setInboundForm({ ...inboundForm, accountNumber: e.target.value })}
-                      className="w-full px-3 py-2 border rounded-xl font-mono focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      {isHi ? 'IFSC कोड *' : 'IFSC Code *'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={inboundForm.ifscCode}
-                      onChange={(e) => setInboundForm({ ...inboundForm, ifscCode: e.target.value.toUpperCase() })}
-                      className="w-full px-3 py-2 border rounded-xl font-mono uppercase focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      {isHi ? 'प्राथमिक UPI आईडी (e.g. labourbazar@hdfcbank) *' : 'Primary UPI ID *'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={inboundForm.primaryUpiId}
-                      onChange={(e) => setInboundForm({ ...inboundForm, primaryUpiId: e.target.value.toLowerCase() })}
-                      className="w-full px-3 py-2 border rounded-xl font-mono text-blue-900 font-bold focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      {isHi ? 'शाखा का नाम व पता *' : 'Branch Name & City *'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={inboundForm.branchName}
-                      onChange={(e) => setInboundForm({ ...inboundForm, branchName: e.target.value })}
-                      className="w-full px-3 py-2 border rounded-xl font-medium focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end space-x-2 pt-2 border-t">
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingInbound(false)}
-                    className="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl"
-                  >
-                    {isHi ? 'रद्द करें' : 'Cancel'}
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>{isHi ? 'सहेजें व अपडेट करें' : 'Save Changes'}</span>
-                  </button>
-                </div>
-              </form>
-            )}
+            {/* Export All CSV Button */}
+            <button
+              type="button"
+              onClick={() => platformBankingService.exportToCsv(filteredTransactions, 'Master_Combined_Payments')}
+              className="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>{isHi ? '📥 समग्र बहीखाता Excel (CSV) में एक्सपोर्ट करें' : 'Export Master Excel (CSV)'}</span>
+            </button>
           </div>
 
-          {/* Right: Live Dynamic UPI QR Code Preview */}
-          <div className="bg-gradient-to-b from-sky-50 to-white rounded-2xl border border-sky-200 p-6 shadow-sm flex flex-col items-center justify-between text-center">
-            <div className="w-full">
-              <span className="text-[10px] font-black uppercase tracking-wider text-blue-900 bg-blue-100 px-2.5 py-1 rounded-full border border-blue-200">
-                {isHi ? 'लाइव UPI QR कोड प्रीव्यू' : 'Dynamic UPI QR Code'}
-              </span>
-              <h4 className="font-black text-slate-900 text-base mt-2">
-                {config.inbound.upiMerchantName}
-              </h4>
-              <p className="text-xs font-mono text-blue-900 font-bold mt-0.5">
-                {config.inbound.primaryUpiId}
-              </p>
-
-              {/* Render Beautiful Visual UPI QR Code */}
-              <div className="my-4 p-3 bg-white rounded-2xl border-2 border-blue-600 shadow-md inline-block">
-                <svg className="w-44 h-44" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  {/* Outer Frame */}
-                  <rect width="100" height="100" fill="white" />
-                  {/* Top-Left Corner Block */}
-                  <rect x="10" y="10" width="24" height="24" rx="3" fill="#1e3a8a" />
-                  <rect x="14" y="14" width="16" height="16" fill="white" />
-                  <rect x="18" y="18" width="8" height="8" fill="#1e3a8a" />
-                  {/* Top-Right Corner Block */}
-                  <rect x="66" y="10" width="24" height="24" rx="3" fill="#1e3a8a" />
-                  <rect x="70" y="14" width="16" height="16" fill="white" />
-                  <rect x="74" y="18" width="8" height="8" fill="#1e3a8a" />
-                  {/* Bottom-Left Corner Block */}
-                  <rect x="10" y="66" width="24" height="24" rx="3" fill="#1e3a8a" />
-                  <rect x="14" y="70" width="16" height="16" fill="white" />
-                  <rect x="18" y="74" width="8" height="8" fill="#1e3a8a" />
-                  {/* Pattern Dots */}
-                  <rect x="38" y="12" width="6" height="6" fill="#0f172a" />
-                  <rect x="48" y="12" width="6" height="6" fill="#0f172a" />
-                  <rect x="38" y="24" width="6" height="6" fill="#0f172a" />
-                  <rect x="52" y="24" width="8" height="8" fill="#0f172a" />
-                  <rect x="12" y="42" width="6" height="6" fill="#0f172a" />
-                  <rect x="22" y="46" width="6" height="6" fill="#0f172a" />
-                  <rect x="34" y="38" width="8" height="8" fill="#2563eb" />
-                  <rect x="46" y="38" width="8" height="8" fill="#0f172a" />
-                  <rect x="60" y="38" width="6" height="6" fill="#0f172a" />
-                  <rect x="74" y="42" width="8" height="6" fill="#0f172a" />
-                  <rect x="38" y="52" width="6" height="6" fill="#0f172a" />
-                  <rect x="48" y="52" width="6" height="6" fill="#2563eb" />
-                  <rect x="60" y="52" width="6" height="6" fill="#0f172a" />
-                  <rect x="74" y="56" width="6" height="6" fill="#0f172a" />
-                  <rect x="40" y="68" width="6" height="6" fill="#0f172a" />
-                  <rect x="52" y="68" width="6" height="6" fill="#0f172a" />
-                  <rect x="66" y="68" width="8" height="8" fill="#0f172a" />
-                  <rect x="78" y="68" width="6" height="6" fill="#0f172a" />
-                  <rect x="40" y="80" width="8" height="8" fill="#0f172a" />
-                  <rect x="54" y="80" width="6" height="6" fill="#2563eb" />
-                  <rect x="68" y="80" width="6" height="6" fill="#0f172a" />
-                  <rect x="80" y="80" width="6" height="6" fill="#0f172a" />
-                  {/* Center Rupee Badge */}
-                  <circle cx="50" cy="50" r="10" fill="#2563eb" />
-                  <text x="50" y="54" fill="white" fontSize="11" fontWeight="bold" textAnchor="middle">₹</text>
-                </svg>
-              </div>
-
-              <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-600">
-                <span>GPay</span>
-                <span>•</span>
-                <span>PhonePe</span>
-                <span>•</span>
-                <span>Paytm</span>
-                <span>•</span>
-                <span>BHIM</span>
-                <span>•</span>
-                <span>Cred</span>
-              </div>
+          {/* Search & Filters */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <input
+                type="text"
+                value={txSearchQuery}
+                onChange={(e) => setTxSearchQuery(e.target.value)}
+                placeholder={isHi ? 'ग्राहक, कामगार, UTR या इनवॉइस सर्च करें...' : 'Search payer, payee, UTR, ref...'}
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
             </div>
 
-            <div className="w-full mt-4 pt-3 border-t border-sky-100">
-              <button
-                onClick={() => handleCopy(config.inbound.primaryUpiId, 'qr_upi')}
-                className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5"
-              >
-                {copiedKey === 'qr_upi' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{isHi ? 'UPI आईडी कॉपी करें' : 'Copy Official UPI ID'}</span>
-              </button>
-            </div>
+            <select
+              value={txStatusFilter}
+              onChange={(e) => setTxStatusFilter(e.target.value)}
+              className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">{isHi ? 'सभी स्थिति (All Statuses)' : 'All Statuses'}</option>
+              <option value="ESCROW_HOLD">{isHi ? '🔒 एस्क्रो में सुरक्षित (Escrow Locked)' : 'Escrow Locked'}</option>
+              <option value="SUCCESS">{isHi ? '✅ सफल / पेआउट पूरा (Completed)' : 'Completed'}</option>
+              <option value="DISPUTED">{isHi ? '⚠️ विवादित (Disputed)' : 'Disputed'}</option>
+              <option value="PENDING_VERIFICATION">{isHi ? '🟡 सत्यापन प्रतीक्षित (Pending)' : 'Pending Verification'}</option>
+            </select>
+
+            <select
+              value={txTypeFilter}
+              onChange={(e) => setTxTypeFilter(e.target.value)}
+              className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">{isHi ? 'सभी लेनदेन प्रकार (All Types)' : 'All Types'}</option>
+              <option value="INBOUND_ESCROW">{isHi ? '🛡️ काम एडवांस (Escrow Advance)' : 'Escrow Advances'}</option>
+              <option value="OUTBOUND_WAGE_PAYOUT">{isHi ? '🚀 कामगार पेआउट (Worker Payout)' : 'Worker Payouts'}</option>
+              <option value="INBOUND_SUBSCRIPTION">{isHi ? '👑 सदस्यता शुल्क (Subscription)' : 'Subscriptions'}</option>
+              <option value="INBOUND_JOB_FEE">{isHi ? '💼 जॉब लीड फ़ीस (Job Fee)' : 'Job Fees'}</option>
+            </select>
+          </div>
+
+          {/* Transactions Master Table */}
+          <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100/80 text-slate-700 font-bold border-b border-slate-200">
+                <tr>
+                  <th className="p-3">{isHi ? 'इनवॉइस / तारीख' : 'Invoice / Date'}</th>
+                  <th className="p-3">{isHi ? 'काम / प्रोजेक्ट' : 'Job / Purpose'}</th>
+                  <th className="p-3">{isHi ? 'ग्राहक (Payer)' : 'Customer (Payer)'}</th>
+                  <th className="p-3">{isHi ? 'कामगार (Payee)' : 'Worker (Payee)'}</th>
+                  <th className="p-3 text-right">{isHi ? 'कुल एडवांस' : 'Gross Amount'}</th>
+                  <th className="p-3 text-right">{isHi ? 'कमीशन (5%)' : 'Commission'}</th>
+                  <th className="p-3 text-right">{isHi ? 'कामगार शुद्ध' : 'Net to Worker'}</th>
+                  <th className="p-3 text-center">{isHi ? 'बैंक UTR' : 'UTR / Ref'}</th>
+                  <th className="p-3 text-center">{isHi ? 'स्थिति' : 'Status'}</th>
+                  <th className="p-3 text-right">{isHi ? 'कार्रवाई' : 'Actions'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
+                {filteredTransactions.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="p-8 text-center text-slate-400 font-bold">
+                      {isHi ? 'कोई रिकॉर्ड नहीं मिला।' : 'No transactions found.'}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTransactions.map((tx) => (
+                    <tr key={tx.id} className="hover:bg-slate-50/80 transition">
+                      <td className="p-3">
+                        <span className="font-mono font-bold text-blue-900 block">{tx.invoiceNumber}</span>
+                        <span className="text-[10px] text-slate-400 block">{new Date(tx.createdAt).toLocaleDateString('hi-IN')}</span>
+                      </td>
+
+                      <td className="p-3">
+                        <span className="font-bold text-slate-900 block truncate max-w-[180px]">{tx.jobTitle || tx.purpose}</span>
+                        {tx.agreementId && (
+                          <span className="text-[10px] font-mono text-slate-500 block">Ref: {tx.agreementId}</span>
+                        )}
+                      </td>
+
+                      <td className="p-3">
+                        <span className="font-bold text-slate-900 block">{tx.payerName}</span>
+                        <span className="text-[10px] text-slate-500 block">{tx.payerMobile}</span>
+                      </td>
+
+                      <td className="p-3">
+                        <span className="font-bold text-emerald-800 block">{tx.payeeName || '—'}</span>
+                        <span className="text-[10px] text-slate-500 block">{tx.payeeMobile || ''}</span>
+                      </td>
+
+                      <td className="p-3 text-right font-mono font-bold text-slate-900">
+                        ₹{(tx.grossAmount || tx.amount).toLocaleString('en-IN')}
+                      </td>
+
+                      <td className="p-3 text-right font-mono text-amber-700 font-bold">
+                        {tx.commissionAmount ? `₹${tx.commissionAmount.toLocaleString('en-IN')}` : '—'}
+                      </td>
+
+                      <td className="p-3 text-right font-mono font-black text-emerald-700">
+                        {tx.netWorkerAmount ? `₹${tx.netWorkerAmount.toLocaleString('en-IN')}` : `₹${tx.amount.toLocaleString('en-IN')}`}
+                      </td>
+
+                      <td className="p-3 text-center">
+                        <span className="font-mono text-[11px] bg-slate-100 px-2 py-1 rounded border border-slate-200 block text-slate-700 truncate max-w-[120px]" title={tx.utrNumber}>
+                          {tx.utrNumber || '—'}
+                        </span>
+                        {tx.payoutUtr && (
+                          <span className="text-[10px] font-mono text-emerald-700 block mt-0.5">Pay: {tx.payoutUtr}</span>
+                        )}
+                      </td>
+
+                      <td className="p-3 text-center">
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-black inline-flex items-center space-x-1 ${
+                          tx.status === 'ESCROW_HOLD'
+                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                            : tx.status === 'SUCCESS'
+                            ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                            : tx.status === 'DISPUTED'
+                            ? 'bg-rose-100 text-rose-900 border border-rose-300'
+                            : 'bg-slate-100 text-slate-700'
+                        }`}>
+                          <span>
+                            {tx.status === 'ESCROW_HOLD' ? '🔒 एस्क्रो सुरक्षित' :
+                             tx.status === 'SUCCESS' ? '✅ पेआउट सफल' :
+                             tx.status === 'DISPUTED' ? '⚠️ विवादित' : tx.status}
+                          </span>
+                        </span>
+                      </td>
+
+                      <td className="p-3 text-right space-y-1">
+                        {tx.status === 'ESCROW_HOLD' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedTxForPayout(tx);
+                              setPayoutUtrInput(`PAY-${Date.now().toString().slice(-8)}`);
+                            }}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg text-[11px] shadow-xs block w-full transition cursor-pointer"
+                          >
+                            {isHi ? 'पेआउट दें' : 'Disburse'}
+                          </button>
+                        )}
+
+                        {tx.status !== 'DISPUTED' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedTxForDispute(tx);
+                              setDisputeReasonInput('');
+                            }}
+                            className="text-rose-600 hover:text-rose-800 text-[10px] font-bold underline block w-full text-right"
+                          >
+                            {isHi ? 'विवाद फ्लैग करें' : 'Flag Dispute'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* 2. OUTBOUND PAYOUT ACCOUNT & AUTOMATED WAGE DISTRIBUTION RULES */}
+      {/* 4. TAB 2: WORKER-WISE REPORT & EXPORT */}
       {/* ========================================================================= */}
-      {activeTab === 'outbound' && (
-        <div className="bg-white rounded-2xl border border-sky-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4 border-b pb-3">
+      {activeTab === 'worker_reports' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h3 className="font-bold text-slate-900 text-base">
-                {isHi ? 'जावक मजदूरी व रिफंड वितरण खाता (Disbursement Account)' : 'Outbound Wage Payout & Settlement Account'}
+              <h3 className="font-bold text-slate-900 text-base flex items-center space-x-2">
+                <UserCheck className="w-5 h-5 text-emerald-600" />
+                <span>{isHi ? 'कामगार-वार भुगतान रिपोर्ट व बहीखाता (Worker-Wise Payments)' : 'Worker-Wise Settlement Ledger'}</span>
               </h3>
-              <p className="text-xs text-slate-500">
-                {isHi ? 'मजदूरों की दैनिक हाजिरी का भुगतान और ग्राहकों को रिफंड इस खाते से ट्रांसफर होता है।' : 'Account used for releasing automated daily wages to workers and refunds.'}
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isHi ? 'प्रत्येक कामगार को कुल कितना एडवांस मिला, कितना कमीशन कटा और कितना भुगतान दिया गया।' : 'Per-worker gross advance, platform commission retainage and net disbursed breakdown.'}
               </p>
             </div>
 
-            {!isEditingOutbound ? (
+            {/* Export Worker CSV */}
+            <button
+              type="button"
+              onClick={() => platformBankingService.exportToCsv(workerFilteredTxs, `Worker_Payments_${selectedWorkerId}`)}
+              className="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>{isHi ? '📥 इस कामगार की रिपोर्ट Excel में डाउनलोड करें' : 'Export Worker Excel (CSV)'}</span>
+            </button>
+          </div>
+
+          {/* Worker Selector Dropdown */}
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
+            <span className="text-xs font-bold text-slate-700 whitespace-nowrap">
+              {isHi ? 'कामगार चुनें (Select Worker):' : 'Select Worker:'}
+            </span>
+            <select
+              value={selectedWorkerId}
+              onChange={(e) => setSelectedWorkerId(e.target.value)}
+              className="flex-1 px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">{isHi ? '— सभी कामगार (All Workers Overview) —' : '— All Workers —'}</option>
+              {uniqueWorkers.map((w) => (
+                <option key={w.id} value={w.id}>
+                  👷 {w.name} {w.mobile ? `(${w.mobile})` : ''} — {w.txs.length} लेनदेन
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Worker Specific Summary Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-sky-50 border border-sky-200 p-4 rounded-2xl">
+              <span className="text-[11px] text-sky-800 font-bold block">{isHi ? 'कुल ग्रॉस एडवांस' : 'Total Gross Advances'}</span>
+              <span className="text-lg font-black text-sky-950 font-mono mt-1 block">
+                ₹{workerFilteredTxs.reduce((s, t) => s + (t.grossAmount || t.amount), 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl">
+              <span className="text-[11px] text-amber-800 font-bold block">{isHi ? 'काटा गया कुल कमीशन' : 'Platform Commission'}</span>
+              <span className="text-lg font-black text-amber-950 font-mono mt-1 block">
+                ₹{workerFilteredTxs.reduce((s, t) => s + (t.commissionAmount || 0), 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl">
+              <span className="text-[11px] text-emerald-800 font-bold block">{isHi ? 'कामगार को जारी शुद्ध राशि' : 'Net Disbursed to Worker'}</span>
+              <span className="text-lg font-black text-emerald-950 font-mono mt-1 block">
+                ₹{workerFilteredTxs.filter(t => t.payoutUtr || t.status === 'SUCCESS').reduce((s, t) => s + (t.netWorkerAmount || t.amount), 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            <div className="bg-purple-50 border border-purple-200 p-4 rounded-2xl">
+              <span className="text-[11px] text-purple-800 font-bold block">{isHi ? 'लंबित एस्क्रो बैलेंस' : 'Pending Escrow Balance'}</span>
+              <span className="text-lg font-black text-purple-950 font-mono mt-1 block">
+                ₹{workerFilteredTxs.filter(t => t.status === 'ESCROW_HOLD').reduce((s, t) => s + (t.netWorkerAmount || t.amount), 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+          </div>
+
+          {/* Worker Records Table */}
+          <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <tr>
+                  <th className="p-3">{isHi ? 'काम / प्रोजेक्ट' : 'Job / Project'}</th>
+                  <th className="p-3">{isHi ? 'ग्राहक का नाम' : 'Customer'}</th>
+                  <th className="p-3 text-right">{isHi ? 'कुल एडवांस' : 'Gross'}</th>
+                  <th className="p-3 text-right">{isHi ? 'कमीशन' : 'Commission'}</th>
+                  <th className="p-3 text-right">{isHi ? 'कामगार शुद्ध राशि' : 'Net Payout'}</th>
+                  <th className="p-3 text-center">{isHi ? 'पेआउट UTR' : 'Payout UTR'}</th>
+                  <th className="p-3 text-center">{isHi ? 'स्थिति' : 'Status'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {workerFilteredTxs.map((t) => (
+                  <tr key={t.id} className="hover:bg-slate-50">
+                    <td className="p-3 font-bold text-slate-900">{t.jobTitle || t.purpose}</td>
+                    <td className="p-3 text-slate-700">{t.payerName}</td>
+                    <td className="p-3 text-right font-mono font-bold">₹{(t.grossAmount || t.amount).toLocaleString('en-IN')}</td>
+                    <td className="p-3 text-right font-mono text-amber-700 font-bold">₹{(t.commissionAmount || 0).toLocaleString('en-IN')}</td>
+                    <td className="p-3 text-right font-mono text-emerald-700 font-black">₹{(t.netWorkerAmount || t.amount).toLocaleString('en-IN')}</td>
+                    <td className="p-3 text-center font-mono text-slate-600">{t.payoutUtr || '—'}</td>
+                    <td className="p-3 text-center">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 border">
+                        {t.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 5. TAB 3: CUSTOMER-WISE REPORT & EXPORT */}
+      {/* ========================================================================= */}
+      {activeTab === 'customer_reports' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base flex items-center space-x-2">
+                <Users className="w-5 h-5 text-sky-600" />
+                <span>{isHi ? 'ग्राहक-वार भुगतान रसीद रिपोर्ट (Customer-Wise Payments)' : 'Customer-Wise Statement'}</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isHi ? 'ग्राहक द्वारा कुल कितना भुगतान किया गया, कितना एस्क्रो में सुरक्षित है और कितना कामगारों को दिया गया।' : 'Per-customer total spend, active escrow guarantees and payment receipts.'}
+              </p>
+            </div>
+
+            {/* Export Customer CSV */}
+            <button
+              type="button"
+              onClick={() => platformBankingService.exportToCsv(customerFilteredTxs, `Customer_Payments_${selectedCustomerId}`)}
+              className="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>{isHi ? '📥 इस ग्राहक की रसीदें Excel में डाउनलोड करें' : 'Export Customer Excel (CSV)'}</span>
+            </button>
+          </div>
+
+          {/* Customer Selector Dropdown */}
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
+            <span className="text-xs font-bold text-slate-700 whitespace-nowrap">
+              {isHi ? 'ग्राहक चुनें (Select Customer):' : 'Select Customer:'}
+            </span>
+            <select
+              value={selectedCustomerId}
+              onChange={(e) => setSelectedCustomerId(e.target.value)}
+              className="flex-1 px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">{isHi ? '— सभी ग्राहक (All Customers Overview) —' : '— All Customers —'}</option>
+              {uniqueCustomers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  💼 {c.name} {c.mobile ? `(${c.mobile})` : ''} — {c.txs.length} रसीदें
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Customer Specific Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-sky-50 border border-sky-200 p-4 rounded-2xl">
+              <span className="text-[11px] text-sky-800 font-bold block">{isHi ? 'ग्राहक द्वारा कुल भुगतान' : 'Total Paid by Customer'}</span>
+              <span className="text-xl font-black text-sky-950 font-mono mt-1 block">
+                ₹{customerFilteredTxs.reduce((s, t) => s + (t.grossAmount || t.amount), 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl">
+              <span className="text-[11px] text-amber-800 font-bold block">{isHi ? 'वर्तमान में एस्क्रो में सुरक्षित' : 'Active Escrow Locked'}</span>
+              <span className="text-xl font-black text-amber-950 font-mono mt-1 block">
+                ₹{customerFilteredTxs.filter(t => t.status === 'ESCROW_HOLD').reduce((s, t) => s + (t.grossAmount || t.amount), 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl">
+              <span className="text-[11px] text-emerald-800 font-bold block">{isHi ? 'कामगारों को जारी' : 'Released to Workers'}</span>
+              <span className="text-xl font-black text-emerald-950 font-mono mt-1 block">
+                ₹{customerFilteredTxs.filter(t => t.status === 'SUCCESS').reduce((s, t) => s + (t.grossAmount || t.amount), 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+          </div>
+
+          {/* Customer Records Table */}
+          <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <tr>
+                  <th className="p-3">{isHi ? 'रसीद संख्या' : 'Receipt / Inv'}</th>
+                  <th className="p-3">{isHi ? 'काम / प्रोजेक्ट' : 'Job / Project'}</th>
+                  <th className="p-3">{isHi ? 'कामगार (Worker)' : 'Worker'}</th>
+                  <th className="p-3 text-right">{isHi ? 'भुगतान राशि' : 'Amount Paid'}</th>
+                  <th className="p-3 text-center">{isHi ? 'ग्राहक बैंक UTR' : 'Customer UTR'}</th>
+                  <th className="p-3 text-center">{isHi ? 'सुरक्षा स्थिति' : 'Escrow Status'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {customerFilteredTxs.map((t) => (
+                  <tr key={t.id} className="hover:bg-slate-50">
+                    <td className="p-3 font-mono font-bold text-blue-900">{t.invoiceNumber}</td>
+                    <td className="p-3 font-bold text-slate-900">{t.jobTitle || t.purpose}</td>
+                    <td className="p-3 text-emerald-800 font-semibold">{t.payeeName}</td>
+                    <td className="p-3 text-right font-mono font-black text-slate-900">₹{(t.grossAmount || t.amount).toLocaleString('en-IN')}</td>
+                    <td className="p-3 text-center font-mono">{t.utrNumber}</td>
+                    <td className="p-3 text-center">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 border">
+                        {t.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 6. TAB 4: DISPUTE RESOLUTION & AUDIT SHIELD */}
+      {/* ========================================================================= */}
+      {activeTab === 'disputes' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div>
+            <h3 className="font-bold text-slate-900 text-base flex items-center space-x-2">
+              <AlertTriangle className="w-5 h-5 text-rose-600" />
+              <span>{isHi ? 'विवाद निवारण केंद्र (Dispute Resolution Center)' : 'Payment Disputes & Mediation'}</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isHi ? 'ग्राहक या कामगार द्वारा फ्लैग किए गए किसी भी विवाद की रिपोर्ट निकालें और एडमिन स्तर पर समाधान करें।' : 'Review contested escrow deposits, inspect UTR audit trails, and execute resolutions.'}
+            </p>
+          </div>
+
+          {disputedTransactions.length === 0 ? (
+            <div className="p-12 text-center bg-emerald-50/50 rounded-2xl border border-emerald-200">
+              <ShieldCheck className="w-12 h-12 text-emerald-600 mx-auto mb-2" />
+              <h4 className="font-bold text-emerald-900 text-sm">
+                {isHi ? '🎉 वर्तमान में कोई भुगतान विवाद लंबित नहीं है!' : 'No Active Disputes!'}
+              </h4>
+              <p className="text-xs text-emerald-700 mt-1">
+                {isHi ? 'सभी भुगतान व एस्क्रो फंड्स 100% सुचारू रूप से चल रहे हैं।' : 'All payments and escrow disbursements are operating smoothly.'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {disputedTransactions.map((dt) => (
+                <div key={dt.id} className="p-5 rounded-2xl border-2 border-rose-200 bg-rose-50/40 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-rose-200 pb-3">
+                    <div>
+                      <span className="text-[10px] bg-rose-600 text-white font-black px-2.5 py-0.5 rounded-full uppercase">
+                        {isHi ? 'विवाद लंबित (Dispute Active)' : 'Dispute Active'}
+                      </span>
+                      <h4 className="font-black text-slate-900 text-sm mt-1">
+                        {dt.jobTitle || dt.purpose} (Ref: {dt.agreementId || dt.invoiceNumber})
+                      </h4>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-xs text-slate-500 block">{isHi ? 'सुरक्षित विवादित राशि' : 'Disputed Amount'}</span>
+                      <span className="text-lg font-black text-rose-800 font-mono">₹{(dt.grossAmount || dt.amount).toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div>
+                      <span className="text-slate-500 block">{isHi ? 'शिकायतकर्ता / ग्राहक:' : 'Customer (Payer):'}</span>
+                      <span className="font-bold text-slate-900">{dt.payerName} ({dt.payerMobile})</span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-500 block">{isHi ? 'कामगार / पक्ष:' : 'Worker (Payee):'}</span>
+                      <span className="font-bold text-slate-900">{dt.payeeName} ({dt.payeeMobile || '—'})</span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-500 block">{isHi ? 'बैंक UTR नंबर:' : 'Bank UTR Reference:'}</span>
+                      <span className="font-mono font-bold text-blue-900">{dt.utrNumber}</span>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-rose-200 text-xs">
+                    <span className="font-bold text-rose-800 block">{isHi ? 'विवाद का कारण (Dispute Reason):' : 'Reason for Dispute:'}</span>
+                    <p className="text-slate-700 mt-0.5">{dt.disputeReason || 'Work execution dispute'}</p>
+                  </div>
+
+                  {/* Resolution Controls */}
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                    <input
+                      type="text"
+                      placeholder={isHi ? 'समाधान टिप्पणी दर्ज करें (Admin Notes)...' : 'Enter admin mediation notes...'}
+                      value={disputeResolutionNotes}
+                      onChange={(e) => setDisputeResolutionNotes(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-rose-500"
+                    />
+
+                    <div className="flex items-center space-x-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleResolveDispute(dt.id, 'RESOLVED_WORKER')}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs shadow-xs transition cursor-pointer"
+                      >
+                        {isHi ? '✅ कामगार को भुगतान दें' : 'Release to Worker'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleResolveDispute(dt.id, 'RESOLVED_CUSTOMER')}
+                        className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-2 rounded-xl text-xs shadow-xs transition cursor-pointer"
+                      >
+                        {isHi ? '🔄 ग्राहक को रिफंड करें' : 'Refund to Customer'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 7. TAB 5: INBOUND SETUP (ADMIN COLLECTION BANK & UPI QR) */}
+      {/* ========================================================================= */}
+      {activeTab === 'inbound' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div className="flex items-center justify-between border-b pb-4">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base">
+                {isHi ? 'कंपनी आवक बैंक खाता व UPI QR कोड' : 'Official Inbound Bank & UPI QR'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isHi ? 'वह बैंक खाता और UPI आईडी जहाँ ग्राहकों/ठेकेदारों से एडवांस जमा होगा।' : 'Platform treasury destination for advances, escrow and fees.'}
+              </p>
+            </div>
+
+            {!isEditingInbound ? (
               <button
-                onClick={() => setIsEditingOutbound(true)}
-                className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition"
+                type="button"
+                onClick={() => setIsEditingInbound(true)}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition"
               >
-                {isHi ? 'निकासी नियम बदलें' : 'Edit Payout Rules'}
+                {isHi ? 'खाता संपादित करें' : 'Edit Inbound Account'}
               </button>
             ) : (
               <button
-                onClick={() => {
-                  setOutboundForm(config.outbound);
-                  setIsEditingOutbound(false);
-                }}
-                className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-lg transition"
+                type="button"
+                onClick={() => setIsEditingInbound(false)}
+                className="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition"
               >
                 {isHi ? 'रद्द करें' : 'Cancel'}
               </button>
             )}
           </div>
 
-          {!isEditingOutbound ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-              <div className="p-4 bg-sky-50/60 rounded-xl border border-sky-200/80">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase block mb-1">
-                  {isHi ? 'निकासी बैंक व खाता' : 'Disbursement Bank & A/C'}
-                </span>
-                <span className="font-bold text-slate-900 text-sm block">{config.outbound.disbursementBankName}</span>
-                <span className="font-mono text-slate-700 text-xs mt-0.5 block">A/C: {config.outbound.disbursementAccountNumber}</span>
-                <span className="font-mono text-[11px] text-slate-500">IFSC: {config.outbound.disbursementIfsc}</span>
+          {!isEditingInbound ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3 text-xs">
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'खाता धारक का नाम' : 'Account Holder'}</span>
+                  <span className="font-bold text-slate-900 text-sm">{config.inbound.accountHolderName}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'बैंक का नाम' : 'Bank Name'}</span>
+                  <span className="font-bold text-slate-900">{config.inbound.bankName}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'खाता संख्या (A/C No)' : 'Account Number'}</span>
+                  <span className="font-mono font-bold text-slate-900 text-sm">{config.inbound.accountNumber}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'IFSC कोड' : 'IFSC Code'}</span>
+                  <span className="font-mono font-bold text-slate-900">{config.inbound.ifscCode}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'शाखा का पता' : 'Branch Address'}</span>
+                  <span className="font-semibold text-slate-800">{config.inbound.branchName}</span>
+                </div>
               </div>
 
-              <div className="p-4 bg-sky-50/60 rounded-xl border border-sky-200/80">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase block mb-1">
-                  {isHi ? 'भुगतान माध्यम (Payout Mode)' : 'Payout Mode'}
-                </span>
-                <span className="font-bold text-emerald-800 text-sm block">{config.outbound.payoutMode} (Instant 24x7)</span>
-                <span className="text-[11px] text-slate-600 mt-1 block">
-                  {config.outbound.autoPayoutEnabled 
-                    ? (isHi ? '✅ ऑटोमेटिक मजदूरी रिलीज चालू' : '✅ Auto-Payout Active')
-                    : (isHi ? '⏸️ केवल सुपर एडमिन मंजूरी के बाद' : '⏸️ Manual Admin Approval')}
-                </span>
-              </div>
-
-              <div className="p-4 bg-sky-50/60 rounded-xl border border-sky-200/80">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase block mb-1">
-                  {isHi ? 'दैनिक सुरक्षा सीमा (Daily Limit)' : 'Daily Security Cap'}
-                </span>
-                <span className="font-bold text-slate-900 text-base block">
-                  ₹{config.outbound.dailyDisbursementLimit.toLocaleString('en-IN')}
-                </span>
-                <span className="text-[11px] text-slate-500 mt-0.5 block">
-                  {isHi ? 'अतिरिक्त सुरक्षा के लिए प्रतिदिन की अधिकतम सीमा' : 'Maximum cumulative payouts permitted per day'}
-                </span>
+              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3 text-xs">
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'आधिकारिक प्राथमिक UPI आईडी' : 'Primary UPI ID'}</span>
+                  <span className="font-mono font-black text-blue-900 text-sm">{config.inbound.primaryUpiId}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'UPI मर्चेंट नाम' : 'UPI Merchant Name'}</span>
+                  <span className="font-bold text-slate-900">{config.inbound.upiMerchantName}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'पेमेंट गेटवे प्रोवाइडर' : 'Gateway Provider'}</span>
+                  <span className="font-bold text-slate-900">{config.inbound.paymentGateway.provider}</span>
+                </div>
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSaveOutbound} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <form onSubmit={handleSaveInbound} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    {isHi ? 'निकासी बैंक का नाम *' : 'Disbursement Bank Name *'}
-                  </label>
+                  <label className="font-bold text-slate-700 block mb-1">खाता धारक का नाम (Company / Admin Name):</label>
                   <input
                     type="text"
                     required
-                    value={outboundForm.disbursementBankName}
-                    onChange={(e) => setOutboundForm({ ...outboundForm, disbursementBankName: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-xl font-medium focus:ring-2 focus:ring-blue-500"
+                    value={inboundForm.accountHolderName}
+                    onChange={(e) => setInboundForm({ ...inboundForm, accountHolderName: e.target.value })}
+                    className="w-full p-2.5 bg-slate-50 border rounded-xl font-bold"
                   />
                 </div>
-
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    {isHi ? 'निकासी खाता संख्या *' : 'Disbursement Account Number *'}
-                  </label>
+                  <label className="font-bold text-slate-700 block mb-1">बैंक का नाम (Bank Name):</label>
                   <input
                     type="text"
                     required
-                    value={outboundForm.disbursementAccountNumber}
-                    onChange={(e) => setOutboundForm({ ...outboundForm, disbursementAccountNumber: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-xl font-mono focus:ring-2 focus:ring-blue-500"
+                    value={inboundForm.bankName}
+                    onChange={(e) => setInboundForm({ ...inboundForm, bankName: e.target.value })}
+                    className="w-full p-2.5 bg-slate-50 border rounded-xl font-bold"
                   />
                 </div>
-
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    {isHi ? 'IFSC कोड *' : 'Disbursement IFSC Code *'}
-                  </label>
+                  <label className="font-bold text-slate-700 block mb-1">खाता संख्या (A/C Number):</label>
                   <input
                     type="text"
                     required
-                    value={outboundForm.disbursementIfsc}
-                    onChange={(e) => setOutboundForm({ ...outboundForm, disbursementIfsc: e.target.value.toUpperCase() })}
-                    className="w-full px-3 py-2 border rounded-xl font-mono uppercase focus:ring-2 focus:ring-blue-500"
+                    value={inboundForm.accountNumber}
+                    onChange={(e) => setInboundForm({ ...inboundForm, accountNumber: e.target.value })}
+                    className="w-full p-2.5 bg-slate-50 border rounded-xl font-mono font-bold"
                   />
                 </div>
-
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    {isHi ? 'भुगतान मोड (Payout Mechanism)' : 'Payout Mechanism'}
-                  </label>
-                  <select
-                    value={outboundForm.payoutMode}
-                    onChange={(e) => setOutboundForm({ ...outboundForm, payoutMode: e.target.value as any })}
-                    className="w-full px-3 py-2 border rounded-xl font-medium focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="IMPS">IMPS (तत्काल बैंक ट्रांसफर 24x7)</option>
-                    <option value="UPI">UPI Payouts (तत्काल VPA पर)</option>
-                    <option value="NEFT">NEFT (बैंकिंग समय में)</option>
-                    <option value="MANUAL_OFFLINE">MANUAL / OFFLINE CHEQUE</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    {isHi ? 'दैनिक भुगतान सीमा (INR) *' : 'Daily Disbursement Cap (INR) *'}
-                  </label>
+                  <label className="font-bold text-slate-700 block mb-1">IFSC कोड:</label>
                   <input
-                    type="number"
+                    type="text"
                     required
-                    min={1000}
-                    value={outboundForm.dailyDisbursementLimit}
-                    onChange={(e) => setOutboundForm({ ...outboundForm, dailyDisbursementLimit: Number(e.target.value) })}
-                    className="w-full px-3 py-2 border rounded-xl font-medium focus:ring-2 focus:ring-blue-500"
+                    value={inboundForm.ifscCode}
+                    onChange={(e) => setInboundForm({ ...inboundForm, ifscCode: e.target.value })}
+                    className="w-full p-2.5 bg-slate-50 border rounded-xl font-mono font-bold"
                   />
                 </div>
-
-                <div className="flex items-center space-x-2 pt-6">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">आधिकारिक UPI आईडी (उदा. labourbazar@hdfcbank):</label>
                   <input
-                    type="checkbox"
-                    id="autoPayoutToggle"
-                    checked={outboundForm.autoPayoutEnabled}
-                    onChange={(e) => setOutboundForm({ ...outboundForm, autoPayoutEnabled: e.target.checked })}
-                    className="w-4 h-4 text-blue-600 rounded"
+                    type="text"
+                    required
+                    value={inboundForm.primaryUpiId}
+                    onChange={(e) => setInboundForm({ ...inboundForm, primaryUpiId: e.target.value })}
+                    className="w-full p-2.5 bg-slate-50 border rounded-xl font-mono font-bold text-blue-900"
                   />
-                  <label htmlFor="autoPayoutToggle" className="text-xs font-bold text-slate-800">
-                    {isHi ? 'दैनिक हाजिरी स्वीकृति पर ऑटो-मजदूरी रिलीज सक्षम करें' : 'Enable automated wage release on attendance approval'}
-                  </label>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">शाखा का पता (Branch Location):</label>
+                  <input
+                    type="text"
+                    value={inboundForm.branchName}
+                    onChange={(e) => setInboundForm({ ...inboundForm, branchName: e.target.value })}
+                    className="w-full p-2.5 bg-slate-50 border rounded-xl"
+                  />
                 </div>
               </div>
 
-              <div className="flex justify-end space-x-2 pt-2 border-t">
-                <button
-                  type="button"
-                  onClick={() => setIsEditingOutbound(false)}
-                  className="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl"
-                >
-                  {isHi ? 'रद्द करें' : 'Cancel'}
-                </button>
+              <div className="flex justify-end space-x-2 pt-3">
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5"
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition"
                 >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{isHi ? 'निकासी नियम सहेजें' : 'Save Payout Rules'}</span>
+                  {isHi ? 'परिवर्तन सुरक्षित करें' : 'Save Changes'}
                 </button>
               </div>
             </form>
@@ -794,232 +1169,163 @@ export const PlatformBankingManager: React.FC = () => {
       )}
 
       {/* ========================================================================= */}
-      {/* 3. PAYMENT GATEWAY API INTEGRATION SETTINGS */}
+      {/* 8. TAB 6: OUTBOUND PAYOUT SETUP */}
       {/* ========================================================================= */}
-      {activeTab === 'gateway' && (
-        <div className="bg-white rounded-2xl border border-sky-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4 border-b pb-3">
+      {activeTab === 'outbound' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div className="flex items-center justify-between border-b pb-4">
             <div>
               <h3 className="font-bold text-slate-900 text-base">
-                {isHi ? 'पेमेंट गेटवे इंटीग्रेशन व API क्रेडेंशियल्स' : 'Online Payment Gateway API Integration'}
+                {isHi ? 'कामगार जावक पेआउट खाता व नियम' : 'Worker Outbound Wage Payouts'}
               </h3>
-              <p className="text-xs text-slate-500">
-                {isHi ? 'क्रेडिट/डेबिट कार्ड, नेट बैंकिंग व यूपीआई ऑटो-पे के लिए गेटवे सेटिंग्स।' : 'Configure Razorpay, Cashfree or PayU merchant credentials.'}
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isHi ? 'कंपनी के जिस बैंक खाते से कामगारों के UPI/खाते में शुद्ध रकम भेजी जाएगी।' : 'Disbursement source account for worker payouts.'}
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="p-4 bg-sky-50/60 rounded-xl border border-sky-200/80 space-y-2">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase block">
-                {isHi ? 'सक्रिय गेटवे प्रदाता' : 'Gateway Provider'}
-              </span>
-              <span className="font-bold text-blue-900 text-base block">{config.inbound.paymentGateway.provider}</span>
-              <p className="text-[11px] text-slate-600">
-                {isHi ? 'भारत का अग्रणी पेमेंट गेटवे - क्रेडिट कार्ड, डेबिट कार्ड व 50+ बैंकों से नेट बैंकिंग।' : 'Supports Cards, Netbanking, UPI Apps & Wallets.'}
-              </p>
+          <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3 text-xs max-w-xl">
+            <div>
+              <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'वितरण बैंक का नाम' : 'Disbursement Bank'}</span>
+              <span className="font-bold text-slate-900 text-sm">{config.outbound.disbursementBankName}</span>
             </div>
-
-            <div className="p-4 bg-sky-50/60 rounded-xl border border-sky-200/80 space-y-2">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase block">
-                {isHi ? 'गेटवे स्थिति व मोड' : 'Environment Mode'}
-              </span>
-              <span className={`px-2.5 py-1 rounded-full font-bold text-xs inline-block ${
-                config.inbound.paymentGateway.isLiveMode 
-                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                  : 'bg-amber-100 text-amber-900 border border-amber-300'
-              }`}>
-                {config.inbound.paymentGateway.isLiveMode ? '🟢 LIVE PRODUCTION' : '🟡 TEST / SANDBOX'}
-              </span>
-              <p className="text-[11px] text-slate-600">
-                {config.inbound.paymentGateway.isLiveMode 
-                  ? (isHi ? 'वास्तविक बैंक खातों से वास्तविक पैसे काटे जाएंगे।' : 'Real money will be transacted.')
-                  : (isHi ? 'परीक्षण मोड: डमी कार्ड्स और टेस्ट यूपीआई सक्रिय है।' : 'Test transactions with zero financial risk.')}
-              </p>
+            <div>
+              <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'पेआउट माध्यम' : 'Payout Mode'}</span>
+              <span className="font-bold text-emerald-800 font-mono text-sm">{config.outbound.payoutMode} (Instant IMPS / UPI)</span>
             </div>
-
-            <div className="sm:col-span-2 p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-              <span className="font-bold text-slate-900 text-sm block">
-                {isHi ? 'API कुंजी विवरण (API Keys)' : 'API Key Identifiers'}
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <span className="text-[11px] text-slate-500 block">Key ID:</span>
-                  <span className="font-mono font-bold text-slate-800 text-xs block">{config.inbound.paymentGateway.keyId}</span>
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-500 block">Key Secret:</span>
-                  <span className="font-mono text-slate-500 text-xs block">••••••••••••••••••••••••</span>
-                </div>
-              </div>
+            <div>
+              <span className="text-slate-400 uppercase text-[10px] block">{isHi ? 'दैनिक अधिकतम वितरण सीमा' : 'Daily Payout Limit'}</span>
+              <span className="font-mono font-bold text-slate-900">₹{config.outbound.dailyDisbursementLimit.toLocaleString('en-IN')}</span>
             </div>
           </div>
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* 4. TRANSACTION AUDIT LEDGER & UTR VERIFICATION */}
+      {/* 9. MODALS: PAYOUT DISBURSEMENT MODAL */}
       {/* ========================================================================= */}
-      {activeTab === 'transactions' && (
-        <div className="bg-white rounded-2xl border border-sky-200 p-6 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
-            <div>
-              <h3 className="font-bold text-slate-900 text-base">
-                {isHi ? 'मास्टर लेनदेन लेजर व UTR सत्यापन' : 'Platform Transaction Ledger & UTR Verification'}
+      {selectedTxForPayout && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="font-bold text-slate-900 text-sm flex items-center space-x-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                <span>{isHi ? 'कामगार को शुद्ध पेआउट जारी करें' : 'Release Worker Payout'}</span>
               </h3>
-              <p className="text-xs text-slate-500">
-                {isHi ? 'सभी आवक सदस्यताएं, जॉब फीस, व जावक मजदूरी भुगतान की सूची।' : 'Comprehensive log of all inbound subscription fees and outbound wage payouts.'}
-              </p>
+              <button onClick={() => setSelectedTxForPayout(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
-                <input
-                  type="text"
-                  value={txSearchQuery}
-                  onChange={(e) => setTxSearchQuery(e.target.value)}
-                  placeholder={isHi ? 'रसीद #, नाम या UTR खोजें...' : 'Search Invoice, UTR, Name...'}
-                  className="pl-8 pr-3 py-1.5 text-xs border rounded-xl w-48 focus:ring-2 focus:ring-blue-500"
-                />
+            <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-200 text-xs space-y-2">
+              <div className="flex justify-between">
+                <span className="text-slate-500">{isHi ? 'कामगार का नाम:' : 'Worker:'}</span>
+                <span className="font-bold text-slate-900">{selectedTxForPayout.payeeName}</span>
               </div>
-
-              <select
-                value={txTypeFilter}
-                onChange={(e) => setTxTypeFilter(e.target.value)}
-                className="text-xs border rounded-xl px-2.5 py-1.5 bg-white font-medium"
-              >
-                <option value="ALL">{isHi ? 'सभी प्रकार (All Types)' : 'All Types'}</option>
-                <option value="INBOUND_SUBSCRIPTION">{isHi ? '📥 सदस्यता (Subscriptions)' : 'Subscriptions'}</option>
-                <option value="INBOUND_JOB_FEE">{isHi ? '📥 जॉब फीस (Job Fees)' : 'Job Fees'}</option>
-                <option value="OUTBOUND_WAGE_PAYOUT">{isHi ? '📤 मजदूरी भुगतान (Wages)' : 'Wage Payouts'}</option>
-                <option value="OUTBOUND_REFUND">{isHi ? '📤 रिफंड (Refunds)' : 'Refunds'}</option>
-              </select>
-
-              <select
-                value={txStatusFilter}
-                onChange={(e) => setTxStatusFilter(e.target.value)}
-                className="text-xs border rounded-xl px-2.5 py-1.5 bg-white font-medium"
-              >
-                <option value="ALL">{isHi ? 'सभी स्थिति' : 'All Status'}</option>
-                <option value="SUCCESS">{isHi ? 'सफल (Success)' : 'Success'}</option>
-                <option value="PENDING_VERIFICATION">{isHi ? 'सत्यापन लंबित (Pending)' : 'Pending'}</option>
-                <option value="FAILED">{isHi ? 'असफल (Failed)' : 'Failed'}</option>
-              </select>
+              <div className="flex justify-between">
+                <span className="text-slate-500">{isHi ? 'कुल ग्राहक एडवांस:' : 'Gross Advance:'}</span>
+                <span className="font-mono font-bold text-slate-800">₹{(selectedTxForPayout.grossAmount || selectedTxForPayout.amount).toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">{isHi ? 'काटा गया कमीशन (5%):' : 'Commission (5%):'}</span>
+                <span className="font-mono font-bold text-amber-700">₹{(selectedTxForPayout.commissionAmount || 0).toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between border-t border-emerald-200 pt-2 font-bold text-sm">
+                <span className="text-emerald-950">{isHi ? 'कामगार को शुद्ध देय:' : 'Net to Worker:'}</span>
+                <span className="font-mono text-emerald-700 text-base">₹{(selectedTxForPayout.netWorkerAmount || selectedTxForPayout.amount).toLocaleString('en-IN')}</span>
+              </div>
             </div>
-          </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-sky-50/80 text-blue-950 font-bold border-b border-sky-200">
-                <tr>
-                  <th className="py-2.5 px-3">{isHi ? 'रसीद संख्या' : 'Invoice #'}</th>
-                  <th className="py-2.5 px-3">{isHi ? 'प्रकार व उद्देश्य' : 'Type & Purpose'}</th>
-                  <th className="py-2.5 px-3">{isHi ? 'राशि (GST सहित)' : 'Amount'}</th>
-                  <th className="py-2.5 px-3">{isHi ? 'भुगतानकर्ता / प्राप्तकर्ता' : 'Party'}</th>
-                  <th className="py-2.5 px-3">{isHi ? 'माध्यम व UTR' : 'Method & UTR'}</th>
-                  <th className="py-2.5 px-3">{isHi ? 'स्थिति' : 'Status'}</th>
-                  <th className="py-2.5 px-3 text-right">{isHi ? 'कार्रवाई' : 'Action'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredTransactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-sky-50/40 transition">
-                    <td className="py-3 px-3 font-mono font-bold text-slate-800">
-                      {tx.invoiceNumber}
-                      <span className="text-[10px] text-slate-400 block font-sans">
-                        {new Date(tx.createdAt).toLocaleDateString('en-IN')}
-                      </span>
-                    </td>
+            <div className="space-y-1 text-xs">
+              <label className="font-bold text-slate-700 block">
+                {isHi ? 'बैंक पेआउट IMPS / UPI UTR नंबर दर्ज करें *:' : 'Enter Disbursement Bank UTR *:'}
+              </label>
+              <input
+                type="text"
+                value={payoutUtrInput}
+                onChange={(e) => setPayoutUtrInput(e.target.value)}
+                placeholder="उदा. PAY-4299109283"
+                className="w-full p-2.5 border rounded-xl font-mono font-bold focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
 
-                    <td className="py-3 px-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold inline-block mb-0.5 ${
-                        tx.type.startsWith('INBOUND') 
-                          ? 'bg-emerald-100 text-emerald-800' 
-                          : 'bg-amber-100 text-amber-900'
-                      }`}>
-                        {tx.type.startsWith('INBOUND') ? '📥 INBOUND' : '📤 OUTBOUND'}
-                      </span>
-                      <p className="font-semibold text-slate-800">{tx.purpose}</p>
-                    </td>
-
-                    <td className="py-3 px-3 font-mono font-black text-slate-900 text-sm">
-                      ₹{tx.amount.toLocaleString('en-IN')}
-                      {tx.gstAmount > 0 && (
-                        <span className="text-[10px] font-normal text-slate-400 block">
-                          (GST: ₹{tx.gstAmount})
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <span className="font-bold text-slate-900 block">{tx.payerName}</span>
-                      <span className="text-[11px] text-slate-500 font-mono">{tx.payerMobile}</span>
-                      {tx.payeeName && (
-                        <span className="text-[10px] text-blue-700 block">
-                          → {tx.payeeName}
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <span className="text-[11px] font-bold text-slate-700 block">
-                        {tx.paymentMethod}
-                      </span>
-                      <span className="font-mono text-[11px] text-blue-900 bg-sky-100 px-1.5 py-0.5 rounded">
-                        UTR: {tx.utrNumber}
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                        tx.status === 'SUCCESS' 
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : tx.status === 'PENDING_VERIFICATION'
-                          ? 'bg-amber-100 text-amber-900'
-                          : 'bg-rose-100 text-rose-800'
-                      }`}>
-                        {tx.status}
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-3 text-right">
-                      {tx.status === 'PENDING_VERIFICATION' ? (
-                        <div className="flex items-center justify-end space-x-1">
-                          <button
-                            onClick={() => handleVerifyTx(tx, 'SUCCESS')}
-                            className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold"
-                          >
-                            {isHi ? 'स्वीकारें' : 'Approve'}
-                          </button>
-                          <button
-                            onClick={() => handleVerifyTx(tx, 'FAILED')}
-                            className="px-2 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded text-[10px] font-bold"
-                          >
-                            {isHi ? 'अस्वीकार' : 'Reject'}
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-[10px] text-slate-400">
-                          {isHi ? 'सत्यापित' : 'Audited'}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {filteredTransactions.length === 0 && (
-              <div className="text-center py-8 text-xs text-slate-500">
-                {isHi ? 'कोई ट्रांजेक्शन नहीं मिला।' : 'No transactions found matching your criteria.'}
-              </div>
-            )}
+            <div className="flex justify-end space-x-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSelectedTxForPayout(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs"
+              >
+                {isHi ? 'रद्द करें' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmWorkerPayout}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-md"
+              >
+                {isHi ? 'पेआउट पूर्ण मार्क करें' : 'Confirm Payout'}
+              </button>
+            </div>
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* 10. MODALS: FLAG DISPUTE MODAL */}
+      {/* ========================================================================= */}
+      {selectedTxForDispute && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="font-bold text-rose-700 text-sm flex items-center space-x-2">
+                <AlertTriangle className="w-5 h-5 text-rose-600" />
+                <span>{isHi ? 'लेनदेन पर विवाद दर्ज करें (Flag Dispute)' : 'Open Payment Dispute'}</span>
+              </h3>
+              <button onClick={() => setSelectedTxForDispute(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {isHi 
+                ? 'विवाद दर्ज करने पर यह एडवांस राशि एस्क्रो में फ्रीज हो जाएगी और एडमिन के अंतिम निर्णय तक किसी को नहीं भेजी जाएगी।' 
+                : 'Freezes escrow release pending mediation by administrator.'}
+            </p>
+
+            <div className="space-y-1 text-xs">
+              <label className="font-bold text-slate-700 block">
+                {isHi ? 'विवाद का कारण (Reason for dispute) *:' : 'Reason for dispute *:'}
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={disputeReasonInput}
+                onChange={(e) => setDisputeReasonInput(e.target.value)}
+                placeholder={isHi ? 'उदा. कामगार समय पर नहीं आया या काम अधूरा छोड़ा...' : 'e.g. Worker failed to attend site...'}
+                className="w-full p-2.5 border rounded-xl font-medium focus:ring-2 focus:ring-rose-500 text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end space-x-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSelectedTxForDispute(null)}
+                className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+              >
+                {isHi ? 'रद्द करें' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={!disputeReasonInput.trim()}
+                onClick={handleOpenDispute}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition shadow-md"
+              >
+                {isHi ? 'विवाद दर्ज करें (Freeze Escrow)' : 'Confirm Dispute'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };
-
