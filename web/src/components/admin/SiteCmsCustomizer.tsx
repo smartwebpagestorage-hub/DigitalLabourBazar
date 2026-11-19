@@ -32,7 +32,14 @@ import {
   Navigation
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { siteSettingsService, SiteSettings, DEFAULT_SITE_SETTINGS, resolveStorageUrl } from '../../services/siteSettingsService';
+import { 
+  siteSettingsService, 
+  SiteSettings, 
+  DEFAULT_SITE_SETTINGS, 
+  DEFAULT_AI_BANNER_IMAGES,
+  BANNER_METADATA,
+  resolveStorageUrl 
+} from '../../services/siteSettingsService';
 import { categoriesService } from '../../services/categoriesService';
 import { geminiAiService, GeminiSuggestionResult } from '../../services/geminiAiService';
 import { PlatformTabManager } from './PlatformTabManager';
@@ -1244,6 +1251,94 @@ export const SiteCmsCustomizer: React.FC<SiteCmsCustomizerProps> = ({ onNavigate
                       <span className="text-[10px] text-slate-400 mt-1">Apply →</span>
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* 10 AI Carousel Banners (Auto-Rotating Every 5 Seconds & Firebase Storage Hosted) */}
+              <div className="border border-indigo-200 bg-indigo-50/40 rounded-2xl p-3.5 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-100 pb-2.5">
+                  <div>
+                    <h5 className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>{isHi ? '✨ 10 AI जनरेटेड रोटेटिंग बैनर (हर 5 सेकंड में स्वतः बदलाव)' : '10 AI Auto-Rotating Banners (Every 5 Sec)'}</span>
+                    </h5>
+                    <p className="text-[11px] text-indigo-700 font-medium">
+                      {isHi 
+                        ? 'सभी 10 छवियां Firebase Storage में सुरक्षित हैं और होमपेज के टॉप व बॉटम बैनर पर 1-सेकंड के स्मूथ क्रॉस-फेड के साथ बदलती हैं।' 
+                        : 'All 10 images are hosted in Firebase Storage and cycle with smooth 1-second cross-fade on hero & bottom banners.'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center space-x-2 shrink-0">
+                    <label className="text-[11px] font-bold text-indigo-900">
+                      {isHi ? 'गति (Speed):' : 'Speed:'}
+                    </label>
+                    <select
+                      value={form.bannerIntervalSeconds || 5}
+                      onChange={(e) => setForm({ ...form, bannerIntervalSeconds: parseInt(e.target.value) || 5 })}
+                      className="px-2 py-1 bg-white border border-indigo-200 rounded-lg text-xs font-bold text-indigo-950 shadow-sm"
+                    >
+                      <option value={3}>3 सेकंड (Fast)</option>
+                      <option value={5}>5 सेकंड (डिफ़ॉल्ट - Recommended)</option>
+                      <option value={7}>7 सेकंड (Relaxed)</option>
+                      <option value={10}>10 सेकंड (Slow)</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => setForm({
+                        ...form,
+                        heroBannerImages: DEFAULT_AI_BANNER_IMAGES,
+                        ctaBannerImages: DEFAULT_AI_BANNER_IMAGES,
+                        bannerIntervalSeconds: 5
+                      })}
+                      className="px-2.5 py-1 bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-800 rounded-lg text-[10px] font-bold shadow-sm transition"
+                    >
+                      {isHi ? '🔄 डिफ़ॉल्ट 10 AI रीसेट' : '🔄 Reset 10 AI'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 10 Banner Thumbnails Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {BANNER_METADATA.map((meta, i) => {
+                    const imgUrl = (form.heroBannerImages && form.heroBannerImages[i]) || DEFAULT_AI_BANNER_IMAGES[i];
+                    return (
+                      <div 
+                        key={meta.id}
+                        className="bg-white border border-indigo-100 rounded-xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col group"
+                      >
+                        <div className="relative h-20 bg-slate-100 overflow-hidden">
+                          <img 
+                            src={imgUrl} 
+                            alt={meta.labelHi} 
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            loading="lazy"
+                          />
+                          <span className="absolute top-1 left-1 bg-black/60 text-white font-mono text-[9px] px-1.5 py-0.5 rounded-full font-bold">
+                            #{i + 1}
+                          </span>
+                          <span className="absolute bottom-1 right-1 bg-emerald-600/90 text-white text-[9px] px-1 py-0.5 rounded font-bold">
+                            Firebase Storage
+                          </span>
+                        </div>
+                        <div className="p-1.5 flex-1 flex flex-col justify-between">
+                          <span className="text-[10px] font-bold text-slate-800 line-clamp-1 leading-tight">
+                            {isHi ? meta.labelHi : meta.labelEn}
+                          </span>
+                          <a
+                            href={imgUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[9px] text-blue-600 hover:text-blue-800 font-semibold mt-1 flex items-center space-x-0.5"
+                          >
+                            <span>फोटो देखें</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>

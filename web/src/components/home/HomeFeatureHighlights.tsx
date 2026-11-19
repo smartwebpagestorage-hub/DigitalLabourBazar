@@ -27,7 +27,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { categoriesService } from '../../services/categoriesService';
-import { siteSettingsService, SiteSettings, DEFAULT_SITE_SETTINGS, resolveStorageUrl } from '../../services/siteSettingsService';
+import { siteSettingsService, SiteSettings, DEFAULT_SITE_SETTINGS, DEFAULT_AI_BANNER_IMAGES, resolveStorageUrl } from '../../services/siteSettingsService';
 import { DynamicCategory } from '../../../../shared/types/skills';
 
 interface HomeFeatureHighlightsProps {
@@ -44,6 +44,13 @@ export const HomeFeatureHighlights: React.FC<HomeFeatureHighlightsProps> = ({
   const isHi = language === 'hi';
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(siteSettingsService.getSettings());
+  const [activeCtaIndex, setActiveCtaIndex] = useState(0);
+
+  const ctaBannerImages = (siteSettings.ctaBannerImages && siteSettings.ctaBannerImages.length > 0)
+    ? siteSettings.ctaBannerImages
+    : (siteSettings.heroBannerImages && siteSettings.heroBannerImages.length > 0)
+      ? siteSettings.heroBannerImages
+      : DEFAULT_AI_BANNER_IMAGES;
 
   useEffect(() => {
     const unsub = siteSettingsService.subscribe((settings) => {
@@ -51,6 +58,16 @@ export const HomeFeatureHighlights: React.FC<HomeFeatureHighlightsProps> = ({
     });
     return unsub;
   }, []);
+
+  // Smooth gradual 5-second automatic rotation for Bottom CTA Banner
+  useEffect(() => {
+    if (!ctaBannerImages || ctaBannerImages.length <= 1) return;
+    const intervalSec = siteSettings.bannerIntervalSeconds || 5;
+    const timer = setInterval(() => {
+      setActiveCtaIndex((prev) => (prev + 1) % ctaBannerImages.length);
+    }, intervalSec * 1000);
+    return () => clearInterval(timer);
+  }, [ctaBannerImages, siteSettings.bannerIntervalSeconds]);
 
   // Live dynamic categories synced from Firestore & Admin controls
   const [liveCategories, setLiveCategories] = useState<DynamicCategory[]>([]);
@@ -1060,19 +1077,52 @@ export const HomeFeatureHighlights: React.FC<HomeFeatureHighlightsProps> = ({
       </section>
 
       {/* ========================================================================= */}
-      {/* SECTION 10: आज ही शुरू करें (Bottom Call To Action Banner - 100% Crisp Image, NO Fading) */}
+      {/* SECTION 10: आज ही शुरू करें (Bottom Call To Action Banner - 100% Crisp Dynamic Carousel) */}
       {/* ========================================================================= */}
       <section className="relative rounded-3xl overflow-hidden border border-slate-200 shadow-md">
-        {/* Dynamic Background Image: 100% Crisp, Full Opacity, ZERO Faded Dark Wash */}
-        <div 
-          className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-          style={{
-            backgroundImage: `url('${resolveStorageUrl(siteSettings.ctaBannerBgUrl) || DEFAULT_SITE_SETTINGS.ctaBannerBgUrl}')`,
-            opacity: 1
-          }}
-        />
+        {/* Dynamic AI Background Carousel with 1s Smooth Cross-fade (Gradually changes every 5 seconds) */}
+        {ctaBannerImages.map((imgUrl, idx) => {
+          const isActive = idx === activeCtaIndex;
+          const resolved = resolveStorageUrl(imgUrl) || imgUrl;
+          return (
+            <div 
+              key={idx}
+              className={`absolute inset-0 bg-cover bg-center transition-opacity duration-1000 ease-in-out pointer-events-none ${
+                isActive ? 'opacity-100 z-0' : 'opacity-0 -z-10'
+              }`}
+              style={{
+                backgroundImage: `url('${resolved}')`
+              }}
+            />
+          );
+        })}
 
-        {/* Content with 100% Transparent Background (No White Box Behind Text) */}
+        {/* Soft Contrast Backdrop for High Visibility of Text & Buttons */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-black/40 pointer-events-none z-[5]" />
+
+        {/* Subtle Slide Indicators for 10 Rotating Themes */}
+        {ctaBannerImages.length > 1 && (
+          <div className="absolute bottom-3 right-4 sm:right-8 z-20 flex items-center space-x-1 sm:space-x-1.5 bg-black/40 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/20 shadow-md">
+            {ctaBannerImages.map((_, dotIdx) => (
+              <button
+                key={dotIdx}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveCtaIndex(dotIdx);
+                }}
+                className={`transition-all duration-300 rounded-full ${
+                  dotIdx === activeCtaIndex 
+                    ? 'w-4 sm:w-5 h-1 sm:h-1.5 bg-white shadow-sm' 
+                    : 'w-1 sm:w-1.5 h-1 sm:h-1.5 bg-white/50 hover:bg-white/90'
+                }`}
+                title={`Slide ${dotIdx + 1} of ${ctaBannerImages.length}`}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Content with 100% Transparent Background */}
         <div className="relative z-10 py-10 sm:py-14 px-4 sm:px-8 text-center text-white space-y-4">
           <div className="max-w-2xl mx-auto space-y-3 bg-transparent">
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">

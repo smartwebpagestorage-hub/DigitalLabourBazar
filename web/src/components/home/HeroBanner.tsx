@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
-import { siteSettingsService, SiteSettings, DEFAULT_SITE_SETTINGS, resolveStorageUrl } from '../../services/siteSettingsService';
+import { siteSettingsService, SiteSettings, DEFAULT_SITE_SETTINGS, DEFAULT_AI_BANNER_IMAGES, resolveStorageUrl } from '../../services/siteSettingsService';
 
 interface HeroBannerProps {
   onOpenRegister: () => void;
@@ -34,6 +34,11 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   const [selectedCity, setSelectedCity] = useState('फरीदाबाद');
   const [searchQuery, setSearchQuery] = useState('');
   const [isCityDropdownOpen, setIsCityDropdownOpen] = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  const bannerImages = (siteSettings.heroBannerImages && siteSettings.heroBannerImages.length > 0)
+    ? siteSettings.heroBannerImages
+    : DEFAULT_AI_BANNER_IMAGES;
 
   useEffect(() => {
     const unsub = siteSettingsService.subscribe((settings) => {
@@ -41,6 +46,16 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     });
     return unsub;
   }, []);
+
+  // Smooth gradual 5-second automatic rotation
+  useEffect(() => {
+    if (!bannerImages || bannerImages.length <= 1) return;
+    const intervalSec = siteSettings.bannerIntervalSeconds || 5;
+    const timer = setInterval(() => {
+      setActiveImageIndex((prev) => (prev + 1) % bannerImages.length);
+    }, intervalSec * 1000);
+    return () => clearInterval(timer);
+  }, [bannerImages, siteSettings.bannerIntervalSeconds]);
 
   const CITIES = [
     'फरीदाबाद (Faridabad Hub)',
@@ -72,20 +87,50 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
         }}
         className="relative overflow-hidden rounded-2xl sm:rounded-3xl shadow-md border border-slate-200 bg-gradient-to-r from-amber-50/40 via-sky-50/30 to-slate-100 flex items-center w-full max-w-full transition-all duration-300"
       >
-        {/* Dynamic Background Image: Full image fit / contain / cover support */}
-        <div 
-          className="absolute inset-0 transition-all duration-700"
-          style={{
-            backgroundImage: `url('${resolveStorageUrl(siteSettings.heroBgUrl) || DEFAULT_SITE_SETTINGS.heroBgUrl}')`,
-            backgroundSize: siteSettings.heroBgFit || 'contain',
-            backgroundPosition: siteSettings.heroBgPosition || 'center right',
-            backgroundRepeat: 'no-repeat',
-            opacity: 1
-          }}
-        />
+        {/* Dynamic AI Background Carousel with 1s Smooth Cross-fade (Gradually changes every 5 seconds) */}
+        {bannerImages.map((imgUrl, idx) => {
+          const isActive = idx === activeImageIndex;
+          const resolved = resolveStorageUrl(imgUrl) || imgUrl;
+          return (
+            <div 
+              key={idx}
+              className={`absolute inset-0 transition-opacity duration-1000 ease-in-out pointer-events-none ${
+                isActive ? 'opacity-100 z-0' : 'opacity-0 -z-10'
+              }`}
+              style={{
+                backgroundImage: `url('${resolved}')`,
+                backgroundSize: siteSettings.heroBgFit || 'contain',
+                backgroundPosition: siteSettings.heroBgPosition || 'center right',
+                backgroundRepeat: 'no-repeat'
+              }}
+            />
+          );
+        })}
 
         {/* Soft readability backdrop for left text column */}
-        <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/80 to-transparent sm:w-[65%] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/80 to-transparent sm:w-[65%] pointer-events-none z-[5]" />
+
+        {/* Subtle Slide Indicators for 10 Rotating Themes */}
+        {bannerImages.length > 1 && (
+          <div className="absolute bottom-2 sm:bottom-3 right-3 sm:right-6 z-20 flex items-center space-x-1 sm:space-x-1.5 bg-black/40 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/20 shadow-md">
+            {bannerImages.map((_, dotIdx) => (
+              <button
+                key={dotIdx}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveImageIndex(dotIdx);
+                }}
+                className={`transition-all duration-300 rounded-full ${
+                  dotIdx === activeImageIndex 
+                    ? 'w-4 sm:w-5 h-1 sm:h-1.5 bg-white shadow-sm' 
+                    : 'w-1 sm:w-1.5 h-1 sm:h-1.5 bg-white/50 hover:bg-white/90'
+                }`}
+                title={`Slide ${dotIdx + 1} of ${bannerImages.length}`}
+              />
+            ))}
+          </div>
+        )}
 
         {/* Hero Content - Responsive: Full-width on mobile, dynamic % on tablet/desktop configured by Super Admin */}
         <div 

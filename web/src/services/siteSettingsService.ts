@@ -107,6 +107,9 @@ export interface SiteSettings {
   ctaBannerBgUrl?: string;
   ctaBannerTitle?: string;
   ctaBannerSubtitle?: string;
+  heroBannerImages?: string[];
+  ctaBannerImages?: string[];
+  bannerIntervalSeconds?: number;
 
   // 8. Testimonials & App Download Section Styles (Admin Customization)
   testimonialsBgColor?: string;
@@ -126,6 +129,32 @@ export interface SiteSettings {
   lastMaintenanceToggleTime?: string;
   maintenanceActivatedBy?: string;
 }
+
+export const DEFAULT_AI_BANNER_IMAGES: string[] = [
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner1_mason.jpg?alt=media',
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner2_agriculture.jpg?alt=media',
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner3_carpenter.jpg?alt=media',
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner4_painter.jpg?alt=media',
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner5_electrician.jpg?alt=media',
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner6_plumber.jpg?alt=media',
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner7_welder.jpg?alt=media',
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner8_labour_chowk.jpg?alt=media',
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner9_materials.jpg?alt=media',
+  'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner10_partnership.jpg?alt=media'
+];
+
+export const BANNER_METADATA = [
+  { id: 'banner1_mason', labelHi: 'राजमिस्त्री एवं भवन निर्माण', labelEn: 'Mason & Construction Work', file: 'banner1_mason.jpg' },
+  { id: 'banner2_agriculture', labelHi: 'कृषि, फसल कटाई व ट्रैक्टर', labelEn: 'Agriculture, Harvest & Tractor', file: 'banner2_agriculture.jpg' },
+  { id: 'banner3_carpenter', labelHi: 'कुशल बढ़ई एवं फर्नीचर कार्य', labelEn: 'Skilled Carpenter & Woodworking', file: 'banner3_carpenter.jpg' },
+  { id: 'banner4_painter', labelHi: 'पेंटर व इंटीरियर फिनिशिंग', labelEn: 'Professional Painter & Finishing', file: 'banner4_painter.jpg' },
+  { id: 'banner5_electrician', labelHi: 'सत्यापित इलेक्ट्रीशियन', labelEn: 'Certified Electrician Services', file: 'banner5_electrician.jpg' },
+  { id: 'banner6_plumber', labelHi: 'प्लंबर व वाटर फिटिंग कारीगर', labelEn: 'Plumber & Pipe Fittings', file: 'banner6_plumber.jpg' },
+  { id: 'banner7_welder', labelHi: 'वेल्डर एवं आयरन फेब्रिकेशन', labelEn: 'Welder & Metal Fabrication', file: 'banner7_welder.jpg' },
+  { id: 'banner8_labour_chowk', labelHi: 'दैनिक लेबर चौक व कुशल कारीगर', labelEn: 'Labour Chowk & Daily Artisans', file: 'banner8_labour_chowk.jpg' },
+  { id: 'banner9_materials', labelHi: 'निर्माण सामग्री व लॉजिस्टिक्स', labelEn: 'Building Materials & Logistics', file: 'banner9_materials.jpg' },
+  { id: 'banner10_partnership', labelHi: 'डायरेक्ट पारदर्शी एग्रीमेंट व सुरक्षा', labelEn: 'Direct Transparent Agreement', file: 'banner10_partnership.jpg' }
+];
 
 export function resolveStorageUrl(url: string | undefined): string {
   if (!url) return '';
@@ -157,12 +186,15 @@ export function resolveStorageUrl(url: string | undefined): string {
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   // Rich agricultural landscape with Indian farmer, field and tractor from Firebase Storage
-  heroBgUrl: 'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/image2.png?alt=media',
+  heroBgUrl: 'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner1_mason.jpg?alt=media',
   heroBgFit: 'contain',
   heroBgPosition: 'center right',
   heroCardWidthPercent: 54,
   heroBannerHeight: 290,
-  ctaBannerBgUrl: 'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/image3.png?alt=media',
+  heroBannerImages: DEFAULT_AI_BANNER_IMAGES,
+  ctaBannerImages: DEFAULT_AI_BANNER_IMAGES,
+  bannerIntervalSeconds: 5,
+  ctaBannerBgUrl: 'https://firebasestorage.googleapis.com/v0/b/kamgar-b179a.firebasestorage.app/o/banners%2Fbanner10_partnership.jpg?alt=media',
   ctaBannerTitle: 'आज ही शुरू करें',
   ctaBannerSubtitle: 'कामगार खोजें या रोज़ नया काम पाएं — बिना बिचौलियों के सीधा और पारदर्शी संपर्क।',
   heroTitlePrefixHi: 'काम चाहिए या',
@@ -315,7 +347,13 @@ class SiteSettingsService {
           } else {
             parsed.heroCardWidthPercent = DEFAULT_SITE_SETTINGS.heroCardWidthPercent || 54;
           }
-          this.settings = { ...DEFAULT_SITE_SETTINGS, ...parsed };
+          this.settings = { 
+            ...DEFAULT_SITE_SETTINGS, 
+            ...parsed,
+            heroBannerImages: (parsed.heroBannerImages && parsed.heroBannerImages.length > 0) ? parsed.heroBannerImages : DEFAULT_AI_BANNER_IMAGES,
+            ctaBannerImages: (parsed.ctaBannerImages && parsed.ctaBannerImages.length > 0) ? parsed.ctaBannerImages : DEFAULT_AI_BANNER_IMAGES,
+            bannerIntervalSeconds: parsed.bannerIntervalSeconds || 5
+          };
         }
       } catch {
         this.settings = { ...DEFAULT_SITE_SETTINGS };
@@ -330,7 +368,13 @@ class SiteSettingsService {
         this.unsubscribeFirestore = onSnapshot(docRef, (docSnap) => {
           if (docSnap.exists()) {
             const data = docSnap.data() as Partial<SiteSettings>;
-            this.settings = { ...DEFAULT_SITE_SETTINGS, ...data };
+            this.settings = { 
+              ...DEFAULT_SITE_SETTINGS, 
+              ...data,
+              heroBannerImages: (data.heroBannerImages && data.heroBannerImages.length > 0) ? data.heroBannerImages : DEFAULT_AI_BANNER_IMAGES,
+              ctaBannerImages: (data.ctaBannerImages && data.ctaBannerImages.length > 0) ? data.ctaBannerImages : DEFAULT_AI_BANNER_IMAGES,
+              bannerIntervalSeconds: data.bannerIntervalSeconds || 5
+            };
             this.saveToLocalCache();
             this.notifyListeners();
           }
