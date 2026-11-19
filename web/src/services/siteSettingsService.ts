@@ -1,5 +1,6 @@
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
-import { db } from './firebase';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { db, storage } from './firebase';
 
 export interface SiteSettings {
   // 1. Hero Banner Settings
@@ -429,6 +430,91 @@ class SiteSettingsService {
       maintenanceMode: newStatus,
       lastMaintenanceToggleTime: new Date().toISOString(),
       maintenanceActivatedBy: activatedBy
+    });
+  }
+
+  /**
+   * Upload an image file directly to Firebase Storage under /banners/
+   * Falls back to Base64 data URL for offline / guest mode without network.
+   */
+  public async uploadBannerImageToStorage(file: File): Promise<string> {
+    try {
+      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const storageRef = ref(storage, `banners/${Date.now()}_${cleanName}`);
+      await uploadBytes(storageRef, file);
+      const downloadUrl = await getDownloadURL(storageRef);
+      return downloadUrl;
+    } catch (err) {
+      console.warn('[SiteSettings] Firebase Storage upload fallback to Base64:', err);
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+  }
+
+  /**
+   * Add a new banner image to rotating banners (Top Hero, Bottom CTA, or Both)
+   */
+  public async addBannerImage(imageUrl: string, target: 'both' | 'hero' | 'cta' = 'both'): Promise<SiteSettings> {
+    const heroList = [...(this.settings.heroBannerImages || DEFAULT_AI_BANNER_IMAGES)];
+    const ctaList = [...(this.settings.ctaBannerImages || DEFAULT_AI_BANNER_IMAGES)];
+
+    if (target === 'both' || target === 'hero') {
+      if (!heroList.includes(imageUrl)) {
+        heroList.push(imageUrl);
+      }
+    }
+    if (target === 'both' || target === 'cta') {
+      if (!ctaList.includes(imageUrl)) {
+        ctaList.push(imageUrl);
+      }
+    }
+
+    return await this.updateSettings({
+      heroBannerImages: heroList,
+      ctaBannerImages: ctaList
+    });
+  }
+
+  /**
+   * Delete an existing banner image from rotating banners
+   */
+  public async deleteBannerImage(imageUrl: string, target: 'both' | 'hero' | 'cta' = 'both'): Promise<SiteSettings> {
+    let heroList = [...(this.settings.heroBannerImages || DEFAULT_AI_BANNER_IMAGES)];
+    let ctaList = [...(this.settings.ctaBannerImages || DEFAULT_AI_BANNER_IMAGES)];
+
+    if (target === 'both' || target === 'hero') {
+      heroList = heroList.filter((url) => url !== imageUrl);
+    }
+    if (target === 'both' || target === 'cta') {
+      ctaList = ctaList.filter((url) => url !== imageUrl);
+    }
+
+    // Try deleting from Firebase Storage if it's stored in Firebase Storage
+    if (imageUrl.includes('firebasestorage.googleapis.com')) {
+      try {
+        const storageRef = ref(storage, imageUrl);
+        await deleteObject(storageRef).catch(() => {});
+      } catch {}
+    }
+
+    return await this.updateSettings({
+      heroBannerImages: heroList,
+      ctaBannerImages: ctaList
+    });
+  }
+
+  /**
+   * Reset rotating banners to the original 10 high-fidelity AI generated images
+   */
+  public async resetBannerImagesToDefault(): Promise<SiteSettings> {
+    return await this.updateSettings({
+      heroBannerImages: [...DEFAULT_AI_BANNER_IMAGES],
+      ctaBannerImages: [...DEFAULT_AI_BANNER_IMAGES],
+      bannerIntervalSeconds: 5
     });
   }
 

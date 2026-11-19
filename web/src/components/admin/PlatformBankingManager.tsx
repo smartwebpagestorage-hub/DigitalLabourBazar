@@ -455,85 +455,97 @@ export const PlatformBankingManager: React.FC = () => {
       )}
 
       {/* ========================================================================= */}
-      {/* 2. SUB-NAVIGATION TABS */}
+      {/* 2. SUB-NAVIGATION TABS - Fully Justified */}
       {/* ========================================================================= */}
-      <div className="flex items-center space-x-2 border-b border-slate-200 overflow-x-auto pb-1 text-xs font-bold">
+      <div className="flex flex-wrap items-stretch justify-between gap-2 border-b border-slate-200 pb-2 text-xs font-bold w-full">
         <button
           onClick={() => setActiveTab('master_ledger')}
-          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+          className={`flex-1 min-w-[150px] sm:min-w-[180px] px-3.5 py-2.5 rounded-xl transition flex items-center justify-between space-x-2 cursor-pointer ${
             activeTab === 'master_ledger'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
+              : 'text-slate-600 hover:bg-slate-100 border border-slate-200'
           }`}
         >
-          <FileText className="w-4 h-4" />
-          <span>{isHi ? 'समग्र भुगतान बहीखाता (Master Combined)' : 'Master Ledger'}</span>
-          <span className="bg-white/20 px-2 py-0.5 rounded-full text-[10px]">{transactions.length}</span>
+          <span className="flex items-center space-x-1.5 truncate">
+            <FileText className="w-4 h-4 shrink-0" />
+            <span className="truncate">{isHi ? 'समग्र बहीखाता (Master)' : 'Master Ledger'}</span>
+          </span>
+          <span className="bg-white/20 px-2 py-0.5 rounded-full text-[10px] shrink-0">{transactions.length}</span>
         </button>
 
         <button
           onClick={() => setActiveTab('worker_reports')}
-          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+          className={`flex-1 min-w-[150px] sm:min-w-[180px] px-3.5 py-2.5 rounded-xl transition flex items-center justify-between space-x-2 cursor-pointer ${
             activeTab === 'worker_reports'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
+              : 'text-slate-600 hover:bg-slate-100 border border-slate-200'
           }`}
         >
-          <UserCheck className="w-4 h-4 text-emerald-400" />
-          <span>{isHi ? 'कामगार-वार रिपोर्ट (Worker-Wise)' : 'Worker-Wise'}</span>
-          <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px]">{uniqueWorkers.length}</span>
+          <span className="flex items-center space-x-1.5 truncate">
+            <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="truncate">{isHi ? 'कामगार रिपोर्ट (Worker-Wise)' : 'Worker-Wise'}</span>
+          </span>
+          <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] shrink-0">{uniqueWorkers.length}</span>
         </button>
 
         <button
           onClick={() => setActiveTab('customer_reports')}
-          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+          className={`flex-1 min-w-[150px] sm:min-w-[180px] px-3.5 py-2.5 rounded-xl transition flex items-center justify-between space-x-2 cursor-pointer ${
             activeTab === 'customer_reports'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
+              : 'text-slate-600 hover:bg-slate-100 border border-slate-200'
           }`}
         >
-          <Users className="w-4 h-4 text-sky-400" />
-          <span>{isHi ? 'ग्राहक-वार रिपोर्ट (Customer-Wise)' : 'Customer-Wise'}</span>
-          <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px]">{uniqueCustomers.length}</span>
+          <span className="flex items-center space-x-1.5 truncate">
+            <Users className="w-4 h-4 text-sky-400 shrink-0" />
+            <span className="truncate">{isHi ? 'ग्राहक रिपोर्ट (Customer-Wise)' : 'Customer-Wise'}</span>
+          </span>
+          <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] shrink-0">{uniqueCustomers.length}</span>
         </button>
 
         <button
           onClick={() => setActiveTab('disputes')}
-          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+          className={`flex-1 min-w-[150px] sm:min-w-[180px] px-3.5 py-2.5 rounded-xl transition flex items-center justify-between space-x-2 cursor-pointer ${
             activeTab === 'disputes'
               ? 'bg-rose-600 text-white shadow-xs'
-              : 'text-rose-700 bg-rose-50 hover:bg-rose-100'
+              : 'text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200'
           }`}
         >
-          <AlertTriangle className="w-4 h-4 text-amber-300" />
-          <span>{isHi ? 'विवाद निवारण केंद्र (Disputes)' : 'Disputes'}</span>
+          <span className="flex items-center space-x-1.5 truncate">
+            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+            <span className="truncate">{isHi ? 'विवाद निवारण (Disputes)' : 'Disputes'}</span>
+          </span>
           {disputedTransactions.length > 0 && (
-            <span className="bg-white text-rose-700 px-2 py-0.5 rounded-full text-[10px] font-black">{disputedTransactions.length}</span>
+            <span className="bg-white text-rose-700 px-2 py-0.5 rounded-full text-[10px] font-black shrink-0">{disputedTransactions.length}</span>
           )}
         </button>
 
         <button
           onClick={() => setActiveTab('inbound')}
-          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+          className={`flex-1 min-w-[150px] sm:min-w-[180px] px-3.5 py-2.5 rounded-xl transition flex items-center justify-between space-x-2 cursor-pointer ${
             activeTab === 'inbound'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
+              : 'text-slate-600 hover:bg-slate-100 border border-slate-200'
           }`}
         >
-          <CreditCard className="w-4 h-4" />
-          <span>{isHi ? 'आवक बैंक खाता व UPI' : 'Inbound Setup'}</span>
+          <span className="flex items-center space-x-1.5 truncate">
+            <CreditCard className="w-4 h-4 shrink-0" />
+            <span className="truncate">{isHi ? 'आवक बैंक खाता व UPI' : 'Inbound Setup'}</span>
+          </span>
         </button>
 
         <button
           onClick={() => setActiveTab('outbound')}
-          className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
+          className={`flex-1 min-w-[150px] sm:min-w-[180px] px-3.5 py-2.5 rounded-xl transition flex items-center justify-between space-x-2 cursor-pointer ${
             activeTab === 'outbound'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
+              : 'text-slate-600 hover:bg-slate-100 border border-slate-200'
           }`}
         >
-          <ArrowUpRight className="w-4 h-4" />
-          <span>{isHi ? 'जावक पेआउट खाता' : 'Outbound Setup'}</span>
+          <span className="flex items-center space-x-1.5 truncate">
+            <ArrowUpRight className="w-4 h-4 shrink-0" />
+            <span className="truncate">{isHi ? 'जावक पेआउट खाता' : 'Outbound Setup'}</span>
+          </span>
         </button>
       </div>
 

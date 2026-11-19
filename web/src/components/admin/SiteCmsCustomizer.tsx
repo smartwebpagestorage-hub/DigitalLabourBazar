@@ -29,7 +29,11 @@ import {
   Wand2,
   Lightbulb,
   Key,
-  Navigation
+  Navigation,
+  Trash2,
+  Plus,
+  X,
+  Loader2
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { 
@@ -67,6 +71,97 @@ export const SiteCmsCustomizer: React.FC<SiteCmsCustomizerProps> = ({ onNavigate
   const [aiApiKey, setAiApiKey] = useState<string>(geminiAiService.getApiKey());
   const [showAiKeyInput, setShowAiKeyInput] = useState<boolean>(false);
   const [aiToast, setAiToast] = useState<string>('');
+
+  // Super Admin Banner Management State (Upload, Storage, Delete)
+  const [isUploadingBanner, setIsUploadingBanner] = useState<boolean>(false);
+  const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
+  const [newBannerFile, setNewBannerFile] = useState<File | null>(null);
+  const [newBannerPreview, setNewBannerPreview] = useState<string>('');
+  const [newBannerUrlInput, setNewBannerUrlInput] = useState<string>('');
+  const [bannerTarget, setBannerTarget] = useState<'both' | 'hero' | 'cta'>('both');
+  const [bannerToast, setBannerToast] = useState<string>('');
+
+  const handleBannerFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setNewBannerFile(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        setNewBannerPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleUploadNewBanner = async () => {
+    if (!newBannerFile && !newBannerUrlInput.trim()) {
+      alert(isHi ? 'कृपया एक फोटो चुनें या URL दर्ज करें।' : 'Please select an image or enter a URL.');
+      return;
+    }
+
+    setIsUploadingBanner(true);
+    setBannerToast(isHi ? 'Firebase Storage में अपलोड हो रहा है...' : 'Uploading to Firebase Storage...');
+
+    try {
+      let finalUrl = newBannerUrlInput.trim();
+
+      if (newBannerFile) {
+        finalUrl = await siteSettingsService.uploadBannerImageToStorage(newBannerFile);
+      }
+
+      if (!finalUrl) {
+        throw new Error('No URL generated');
+      }
+
+      const updated = await siteSettingsService.addBannerImage(finalUrl, bannerTarget);
+      setForm(updated);
+
+      setBannerToast(isHi ? '✅ नई फोटो सफलतापूर्वक Firebase Storage में सहेजी गई और बैनर में जुड़ गई!' : '✅ Banner uploaded to Firebase Storage and added successfully!');
+      setShowUploadModal(false);
+      setNewBannerFile(null);
+      setNewBannerPreview('');
+      setNewBannerUrlInput('');
+    } catch (err) {
+      console.error(err);
+      setBannerToast(isHi ? 'अपलोड करने में त्रुटि।' : 'Upload failed.');
+    } finally {
+      setIsUploadingBanner(false);
+      setTimeout(() => setBannerToast(''), 4000);
+    }
+  };
+
+  const handleDeleteBanner = async (imgUrl: string, index: number) => {
+    const confirmMsg = isHi 
+      ? `क्या आप बैनर #${index + 1} को हटाना चाहते हैं?`
+      : `Are you sure you want to delete banner #${index + 1}?`;
+    if (!window.confirm(confirmMsg)) return;
+
+    setBannerToast(isHi ? 'बैनर हटाया जा रहा है...' : 'Deleting banner...');
+    try {
+      const updated = await siteSettingsService.deleteBannerImage(imgUrl, 'both');
+      setForm(updated);
+      setBannerToast(isHi ? '🗑️ बैनर सफलतापूर्वक हटा दिया गया!' : '🗑️ Banner deleted successfully!');
+    } catch (err) {
+      console.error(err);
+      setBannerToast(isHi ? 'हटाने में त्रुटि।' : 'Failed to delete banner.');
+    } finally {
+      setTimeout(() => setBannerToast(''), 3000);
+    }
+  };
+
+  const handleResetBanners = async () => {
+    if (!window.confirm(isHi ? 'क्या आप सभी बैनर को मूल 10 AI छवियों पर रीसेट करना चाहते हैं?' : 'Reset to default 10 AI banners?')) return;
+    setBannerToast(isHi ? 'रीसेट हो रहा है...' : 'Resetting...');
+    try {
+      const updated = await siteSettingsService.resetBannerImagesToDefault();
+      setForm(updated);
+      setBannerToast(isHi ? '✅ मूल 10 AI बैनर रीसेट हो गए!' : '✅ Reset to default 10 AI banners!');
+    } catch {
+      setBannerToast(isHi ? 'त्रुटि।' : 'Error.');
+    } finally {
+      setTimeout(() => setBannerToast(''), 3000);
+    }
+  };
 
   const handleAiGenerate = async (customPrompt?: string) => {
     const query = customPrompt || aiPrompt;
@@ -308,123 +403,123 @@ export const SiteCmsCustomizer: React.FC<SiteCmsCustomizerProps> = ({ onNavigate
         </div>
       )}
 
-      {/* Section Switcher Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      {/* Section Switcher Tabs - Fully Justified */}
+      <div className="flex flex-wrap items-stretch justify-between gap-2 border-b border-slate-200 pb-3 w-full">
         <button
           type="button"
           onClick={() => setActiveSection('ai')}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 ${
+          className={`flex-1 min-w-[130px] sm:min-w-[160px] px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-center space-x-1.5 ${
             activeSection === 'ai'
               ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 text-white shadow-md ring-2 ring-purple-500/30'
               : 'bg-purple-50 text-purple-900 hover:bg-purple-100 border border-purple-200'
           }`}
         >
-          <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
-          <span>{isHi ? '✨ Gemini AI स्टूडियो' : '✨ Gemini AI Studio'}</span>
+          <Sparkles className="w-4 h-4 text-amber-400 animate-pulse shrink-0" />
+          <span className="truncate">{isHi ? '✨ Gemini AI स्टूडियो' : '✨ Gemini AI Studio'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSection('categories')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 ${
+          className={`flex-1 min-w-[130px] sm:min-w-[160px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
             activeSection === 'categories'
               ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <Sliders className="w-3.5 h-3.5" />
-          <span>{isHi ? '🏷️ काम की श्रेणियां व लोगो साइज' : 'Category Capsule & Logo Sizing'}</span>
+          <Sliders className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? '🏷️ श्रेणियां व लोगो' : 'Categories & Logos'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSection('hero')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 ${
+          className={`flex-1 min-w-[130px] sm:min-w-[160px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
             activeSection === 'hero'
               ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <ImageIcon className="w-3.5 h-3.5" />
-          <span>{isHi ? '🖼️ हीरो व बैकग्राउंड' : 'Hero & Background'}</span>
+          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? '🖼️ हीरो व 10 AI बैनर' : 'Hero & 10 AI Banners'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSection('roles_tabs')}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 ${
+          className={`flex-1 min-w-[130px] sm:min-w-[160px] px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-center space-x-1.5 ${
             activeSection === 'roles_tabs'
               ? 'bg-amber-600 text-white shadow-sm ring-2 ring-amber-500/20'
               : 'bg-amber-50 text-amber-900 hover:bg-amber-100 border border-amber-200'
           }`}
         >
-          <Navigation className="w-3.5 h-3.5" />
-          <span>{isHi ? '🧭 सभी रोल व पेज टैब्स' : 'Role & Page Tabs'}</span>
+          <Navigation className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? '🧭 सभी रोल व पेज' : 'Role & Page Tabs'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSection('metrics')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 ${
+          className={`flex-1 min-w-[130px] sm:min-w-[160px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
             activeSection === 'metrics'
               ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <DollarSign className="w-3.5 h-3.5" />
-          <span>{isHi ? '📊 5 आँकड़े (Metrics)' : '5 Metric Cards'}</span>
+          <DollarSign className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? '📊 5 आँकड़े' : '5 Metric Cards'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSection('banners')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 ${
+          className={`flex-1 min-w-[130px] sm:min-w-[160px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
             activeSection === 'banners'
               ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <Users className="w-3.5 h-3.5" />
-          <span>{isHi ? '👥 ग्रुप लीडर व दुकानदार' : 'Persona Banners'}</span>
+          <Users className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? '👥 लीडर व दुकानदार' : 'Persona Banners'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSection('hiring')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 ${
+          className={`flex-1 min-w-[130px] sm:min-w-[160px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
             activeSection === 'hiring'
               ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <Briefcase className="w-3.5 h-3.5" />
-          <span>{isHi ? '📣 हायरिंग टिकर' : 'Hiring Ribbon'}</span>
+          <Briefcase className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? '📣 हायरिंग टिकर' : 'Hiring Ribbon'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSection('content')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 ${
+          className={`flex-1 min-w-[130px] sm:min-w-[160px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
             activeSection === 'content'
               ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <Star className="w-3.5 h-3.5" />
-          <span>{isHi ? '⭐ समीक्षाएं व ऐप डाउनलोड' : 'Reviews & App'}</span>
+          <Star className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? '⭐ समीक्षाएं व ऐप' : 'Reviews & App'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSection('branding')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 ${
+          className={`flex-1 min-w-[130px] sm:min-w-[160px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
             activeSection === 'branding'
               ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <Phone className="w-3.5 h-3.5" />
-          <span>{isHi ? '📞 ब्रांडिंग व संपर्क' : 'Branding & Contact'}</span>
+          <Phone className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{isHi ? '📞 ब्रांडिंग व संपर्क' : 'Branding & Contact'}</span>
         </button>
       </div>
 
@@ -1254,91 +1349,288 @@ export const SiteCmsCustomizer: React.FC<SiteCmsCustomizerProps> = ({ onNavigate
                 </div>
               </div>
 
-              {/* 10 AI Carousel Banners (Auto-Rotating Every 5 Seconds & Firebase Storage Hosted) */}
-              <div className="border border-indigo-200 bg-indigo-50/40 rounded-2xl p-3.5 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-100 pb-2.5">
+              {/* Dynamic Banner Image Manager (Upload to Firebase Storage & Delete Images without code) */}
+              <div className="border-2 border-indigo-200 bg-indigo-50/40 rounded-3xl p-4 sm:p-5 space-y-4 shadow-xs">
+                {/* Header with Title and Action Buttons */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-200/80 pb-3">
                   <div>
-                    <h5 className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>{isHi ? '✨ 10 AI जनरेटेड रोटेटिंग बैनर (हर 5 सेकंड में स्वतः बदलाव)' : '10 AI Auto-Rotating Banners (Every 5 Sec)'}</span>
+                    <h5 className="text-sm font-black text-indigo-950 flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-indigo-600" />
+                      <span>{isHi ? '✨ लाइव रोटेटिंग बैनर प्रबंधक (Dynamic Banner Manager)' : 'Dynamic Rotating Banner Manager'}</span>
                     </h5>
-                    <p className="text-[11px] text-indigo-700 font-medium">
+                    <p className="text-xs text-indigo-800 font-medium mt-0.5">
                       {isHi 
-                        ? 'सभी 10 छवियां Firebase Storage में सुरक्षित हैं और होमपेज के टॉप व बॉटम बैनर पर 1-सेकंड के स्मूथ क्रॉस-फेड के साथ बदलती हैं।' 
-                        : 'All 10 images are hosted in Firebase Storage and cycle with smooth 1-second cross-fade on hero & bottom banners.'}
+                        ? 'बिना कोडिंग के सीधे नए फोटो अपलोड कर Firebase Storage में सेव करें या किसी भी फोटो को हटाएं।' 
+                        : 'Upload new photos to Firebase Storage and add to rotating banners, or delete any image without writing code.'}
                     </p>
                   </div>
 
-                  <div className="flex items-center space-x-2 shrink-0">
-                    <label className="text-[11px] font-bold text-indigo-900">
-                      {isHi ? 'गति (Speed):' : 'Speed:'}
-                    </label>
-                    <select
-                      value={form.bannerIntervalSeconds || 5}
-                      onChange={(e) => setForm({ ...form, bannerIntervalSeconds: parseInt(e.target.value) || 5 })}
-                      className="px-2 py-1 bg-white border border-indigo-200 rounded-lg text-xs font-bold text-indigo-950 shadow-sm"
-                    >
-                      <option value={3}>3 सेकंड (Fast)</option>
-                      <option value={5}>5 सेकंड (डिफ़ॉल्ट - Recommended)</option>
-                      <option value={7}>7 सेकंड (Relaxed)</option>
-                      <option value={10}>10 सेकंड (Slow)</option>
-                    </select>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {/* Speed Selector */}
+                    <div className="flex items-center space-x-1.5 bg-white px-2.5 py-1 rounded-xl border border-indigo-200 shadow-2xs">
+                      <span className="text-[11px] font-bold text-indigo-900">{isHi ? 'गति:' : 'Speed:'}</span>
+                      <select
+                        value={form.bannerIntervalSeconds || 5}
+                        onChange={async (e) => {
+                          const val = parseInt(e.target.value) || 5;
+                          setForm({ ...form, bannerIntervalSeconds: val });
+                          await siteSettingsService.updateSettings({ bannerIntervalSeconds: val });
+                        }}
+                        className="bg-transparent text-xs font-black text-indigo-950 focus:outline-none cursor-pointer"
+                      >
+                        <option value={3}>3 सेकंड</option>
+                        <option value={5}>5 सेकंड (डिफ़ॉल्ट)</option>
+                        <option value={7}>7 सेकंड</option>
+                        <option value={10}>10 सेकंड</option>
+                      </select>
+                    </div>
 
+                    {/* Upload New Image Button */}
                     <button
                       type="button"
-                      onClick={() => setForm({
-                        ...form,
-                        heroBannerImages: DEFAULT_AI_BANNER_IMAGES,
-                        ctaBannerImages: DEFAULT_AI_BANNER_IMAGES,
-                        bannerIntervalSeconds: 5
-                      })}
-                      className="px-2.5 py-1 bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-800 rounded-lg text-[10px] font-bold shadow-sm transition"
+                      onClick={() => setShowUploadModal(true)}
+                      className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black flex items-center space-x-1.5 shadow-sm transition transform hover:-translate-y-0.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{isHi ? '+ नया बैनर अपलोड करें' : '+ Upload New Banner'}</span>
+                    </button>
+
+                    {/* Reset Button */}
+                    <button
+                      type="button"
+                      onClick={handleResetBanners}
+                      className="px-2.5 py-1.5 bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-900 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer"
                     >
                       {isHi ? '🔄 डिफ़ॉल्ट 10 AI रीसेट' : '🔄 Reset 10 AI'}
                     </button>
                   </div>
                 </div>
 
-                {/* 10 Banner Thumbnails Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                  {BANNER_METADATA.map((meta, i) => {
-                    const imgUrl = (form.heroBannerImages && form.heroBannerImages[i]) || DEFAULT_AI_BANNER_IMAGES[i];
-                    return (
-                      <div 
-                        key={meta.id}
-                        className="bg-white border border-indigo-100 rounded-xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col group"
+                {/* Banner Status Toast */}
+                {bannerToast && (
+                  <div className="bg-indigo-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md flex items-center justify-between animate-fadeIn">
+                    <span className="flex items-center space-x-2">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-spin" />
+                      <span>{bannerToast}</span>
+                    </span>
+                    <button type="button" onClick={() => setBannerToast('')} className="text-white/80 hover:text-white">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Upload Modal / Form */}
+                {showUploadModal && (
+                  <div className="bg-white border-2 border-indigo-400 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4 animate-fadeIn">
+                    <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                      <h6 className="text-xs sm:text-sm font-black text-slate-900 flex items-center space-x-2">
+                        <Upload className="w-4 h-4 text-indigo-600" />
+                        <span>{isHi ? 'नया बैनर फोटो अपलोड करें (Firebase Storage में सेव होगा)' : 'Upload New Banner (Saved to Firebase Storage)'}</span>
+                      </h6>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowUploadModal(false);
+                          setNewBannerFile(null);
+                          setNewBannerPreview('');
+                          setNewBannerUrlInput('');
+                        }}
+                        className="text-slate-400 hover:text-slate-700 p-1 rounded-lg"
                       >
-                        <div className="relative h-20 bg-slate-100 overflow-hidden">
-                          <img 
-                            src={imgUrl} 
-                            alt={meta.labelHi} 
-                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                            loading="lazy"
-                          />
-                          <span className="absolute top-1 left-1 bg-black/60 text-white font-mono text-[9px] px-1.5 py-0.5 rounded-full font-bold">
-                            #{i + 1}
-                          </span>
-                          <span className="absolute bottom-1 right-1 bg-emerald-600/90 text-white text-[9px] px-1 py-0.5 rounded font-bold">
-                            Firebase Storage
-                          </span>
-                        </div>
-                        <div className="p-1.5 flex-1 flex flex-col justify-between">
-                          <span className="text-[10px] font-bold text-slate-800 line-clamp-1 leading-tight">
-                            {isHi ? meta.labelHi : meta.labelEn}
-                          </span>
-                          <a
-                            href={imgUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[9px] text-blue-600 hover:text-blue-800 font-semibold mt-1 flex items-center space-x-0.5"
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* File Upload Option */}
+                      <div className="space-y-2">
+                        <label className="block text-xs font-black text-slate-800">
+                          {isHi ? '1. अपने कंप्यूटर या मोबाइल से फोटो चुनें:' : '1. Select Photo from Device:'}
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleBannerFileSelect}
+                          className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+                        />
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          {isHi ? 'PNG, JPG, WEBP (16:9 वाइड बैनर फॉर्मेट अनुशंसित)' : 'PNG, JPG, WEBP (16:9 wide banner format recommended)'}
+                        </p>
+                      </div>
+
+                      {/* URL Input Option */}
+                      <div className="space-y-2">
+                        <label className="block text-xs font-black text-slate-800">
+                          {isHi ? '2. अथवा ऑनलाइन / Firebase इमेज URL दर्ज करें:' : '2. Or Enter Online Image URL:'}
+                        </label>
+                        <input
+                          type="url"
+                          value={newBannerUrlInput}
+                          onChange={(e) => {
+                            setNewBannerUrlInput(e.target.value);
+                            if (e.target.value.startsWith('http')) {
+                              setNewBannerPreview(e.target.value);
+                            }
+                          }}
+                          placeholder="https://firebasestorage.googleapis.com/... या https://..."
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Target Selector */}
+                    <div>
+                      <label className="block text-xs font-black text-slate-800 mb-1.5">
+                        {isHi ? 'यह फोटो कहाँ दिखाना चाहते हैं?' : 'Where should this banner appear?'}
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          { id: 'both', labelHi: '🌟 दोनों में (टॉप हीरो + बॉटम CTA)', labelEn: 'Both Banners' },
+                          { id: 'hero', labelHi: '🖼️ केवल टॉप हीरो बैनर', labelEn: 'Hero Banner Only' },
+                          { id: 'cta', labelHi: '🌾 केवल निचला CTA बैनर', labelEn: 'Bottom CTA Only' }
+                        ].map((target) => (
+                          <button
+                            key={target.id}
+                            type="button"
+                            onClick={() => setBannerTarget(target.id as any)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                              bannerTarget === target.id
+                                ? 'bg-indigo-600 text-white shadow-xs'
+                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                            }`}
                           >
-                            <span>फोटो देखें</span>
-                            <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
+                            {isHi ? target.labelHi : target.labelEn}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Image Preview Box */}
+                    {newBannerPreview && (
+                      <div className="border border-slate-200 rounded-2xl p-2 bg-slate-50 flex items-center space-x-3">
+                        <div className="w-28 h-16 rounded-xl overflow-hidden bg-slate-200 shrink-0 border border-slate-300">
+                          <img src={newBannerPreview} alt="Preview" className="w-full h-full object-cover" />
+                        </div>
+                        <div className="text-xs text-slate-700">
+                          <div className="font-bold">{isHi ? 'फोटो प्रीव्यू तैयार है' : 'Image Preview Ready'}</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5 font-mono">
+                            {newBannerFile ? `${newBannerFile.name} (${Math.round(newBannerFile.size / 1024)} KB)` : 'External URL Image'}
+                          </div>
                         </div>
                       </div>
-                    );
-                  })}
+                    )}
+
+                    {/* Submit Button */}
+                    <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowUploadModal(false);
+                          setNewBannerFile(null);
+                          setNewBannerPreview('');
+                          setNewBannerUrlInput('');
+                        }}
+                        className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                      >
+                        {isHi ? 'रद्द करें' : 'Cancel'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isUploadingBanner || (!newBannerFile && !newBannerUrlInput.trim())}
+                        onClick={handleUploadNewBanner}
+                        className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-md flex items-center space-x-2 transition disabled:opacity-50 cursor-pointer"
+                      >
+                        {isUploadingBanner ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>{isHi ? 'Storage में अपलोड हो रहा है...' : 'Uploading...'}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>{isHi ? '🚀 Storage में सेव करें और बैनर में जोड़ें' : 'Save to Storage & Add'}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* All Active Banner Images Grid */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-indigo-950 uppercase tracking-wider">
+                      {isHi ? `कुल सक्रिय बैनर छवियां (${(form.heroBannerImages || DEFAULT_AI_BANNER_IMAGES).length})` : `Active Banners (${(form.heroBannerImages || DEFAULT_AI_BANNER_IMAGES).length})`}
+                    </span>
+                    <span className="text-[11px] text-slate-500 font-semibold">
+                      {isHi ? 'हर 5 सेकंड में स्वतः बदलती हैं' : 'Cycles every 5 seconds'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                    {(form.heroBannerImages && form.heroBannerImages.length > 0 ? form.heroBannerImages : DEFAULT_AI_BANNER_IMAGES).map((imgUrl, i) => {
+                      const meta = BANNER_METADATA.find(m => imgUrl.includes(m.file) || imgUrl.includes(m.id));
+                      const label = meta ? (isHi ? meta.labelHi : meta.labelEn) : `${isHi ? 'कस्टम बैनर' : 'Custom Banner'} #${i + 1}`;
+                      const isStorage = imgUrl.includes('firebasestorage.googleapis.com');
+
+                      return (
+                        <div 
+                          key={`${imgUrl}-${i}`}
+                          className="bg-white border-2 border-indigo-100 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col group relative"
+                        >
+                          {/* Image Thumbnail */}
+                          <div className="relative h-24 bg-slate-100 overflow-hidden">
+                            <img 
+                              src={imgUrl} 
+                              alt={label} 
+                              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                              loading="lazy"
+                            />
+                            {/* Slide Number Badge */}
+                            <span className="absolute top-1.5 left-1.5 bg-black/70 text-white font-mono text-[9px] px-2 py-0.5 rounded-full font-black">
+                              #{i + 1}
+                            </span>
+
+                            {/* Storage Badge */}
+                            <span className="absolute top-1.5 right-1.5 bg-emerald-600/90 text-white text-[9px] px-1.5 py-0.5 rounded-md font-bold">
+                              {isStorage ? 'Storage' : 'Local'}
+                            </span>
+                          </div>
+
+                          {/* Details & Delete Action */}
+                          <div className="p-2.5 flex-1 flex flex-col justify-between space-y-2">
+                            <span className="text-[11px] font-black text-slate-900 line-clamp-1 leading-tight" title={label}>
+                              {label}
+                            </span>
+
+                            <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                              <a
+                                href={imgUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[10px] text-blue-600 hover:text-blue-800 font-bold flex items-center space-x-1"
+                              >
+                                <span>{isHi ? 'देखें' : 'View'}</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+
+                              {/* Delete Button */}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteBanner(imgUrl, i)}
+                                className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-900 border border-rose-200 rounded-lg text-[10px] font-black flex items-center space-x-1 transition cursor-pointer"
+                                title={isHi ? 'इस छवि को बैनर से हटाएं' : 'Delete this banner image'}
+                              >
+                                <Trash2 className="w-3 h-3 text-rose-600" />
+                                <span>{isHi ? 'हटाएं' : 'Delete'}</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

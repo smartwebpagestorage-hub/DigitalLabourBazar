@@ -732,8 +732,8 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onOpen
         </div>
       )}
 
-      {/* Main Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-sky-200 pb-2">
+      {/* Main Navigation Tabs - Fully Justified Across Screen */}
+      <div className="flex flex-wrap items-stretch justify-between gap-2 border-b border-sky-200 pb-3 w-full">
         {[
           ...(isSuperAdmin ? [{
             key: 'admin_approvals',
@@ -793,15 +793,18 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onOpen
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key as any)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-2xs ${
+              className={`flex-1 min-w-[160px] sm:min-w-[200px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition shadow-2xs ${
                 isActive
                   ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20'
                   : 'bg-white text-slate-700 hover:bg-sky-50 border border-sky-200'
               }`}
             >
-              <span>{tab.label}</span>
+              <span className="flex items-center gap-1.5 truncate">
+                <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : 'text-blue-600'}`} />
+                <span className="truncate">{tab.label}</span>
+              </span>
               {tab.badge !== null && (
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
                   isActive ? 'bg-white text-blue-900' : 'bg-sky-100 text-blue-800'
                 }`}>
                   {tab.badge}
