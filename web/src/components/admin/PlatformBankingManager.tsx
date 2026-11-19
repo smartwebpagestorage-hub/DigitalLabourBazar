@@ -26,7 +26,9 @@ import {
   Sliders,
   DollarSign,
   AlertTriangle,
-  HelpCircle
+  HelpCircle,
+  Trash2,
+  RotateCcw
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
@@ -220,6 +222,32 @@ export const PlatformBankingManager: React.FC = () => {
     );
     setDisputeResolutionNotes('');
     setTimeout(() => setNotification(null), 4000);
+  };
+
+  const handleClearAllTestPayments = () => {
+    if (window.confirm(
+      isHi 
+        ? 'क्या आप सभी टेस्ट पेमेंट्स (अमित शर्मा, सुनीता देवी, राहुल बिल्डर्स, आदि) को पूरी तरह साफ़ करके खाली करना चाहते हैं?'
+        : 'Clear all demo payments (Amit Sharma, Sunita Devi, etc.) to start completely clean?'
+    )) {
+      platformBankingService.clearAllMockData();
+      setNotification(isHi ? 'सभी टेस्ट पेमेंट्स साफ़ हो गए! बहीखाता अब पूरी तरह खाली है।' : 'All test transactions cleared!');
+      setTimeout(() => setNotification(null), 4000);
+    }
+  };
+
+  const handleSeedDemoPayments = () => {
+    platformBankingService.seedDemoData();
+    setNotification(isHi ? 'परीक्षण हेतु नमूना पेमेंट्स लोड कर दिए गए हैं।' : 'Demo transactions loaded.');
+    setTimeout(() => setNotification(null), 4000);
+  };
+
+  const handleDeleteSingleTx = (txId: string) => {
+    if (window.confirm(isHi ? 'क्या आप इस लेन-देन को हटाना चाहते हैं?' : 'Delete this transaction?')) {
+      platformBankingService.deleteTransaction(txId);
+      setNotification(isHi ? 'लेन-देन हटा दिया गया' : 'Transaction deleted');
+      setTimeout(() => setNotification(null), 4000);
+    }
   };
 
   // Filtered Master Transactions
@@ -525,15 +553,39 @@ export const PlatformBankingManager: React.FC = () => {
               </p>
             </div>
 
-            {/* Export All CSV Button */}
-            <button
-              type="button"
-              onClick={() => platformBankingService.exportToCsv(filteredTransactions, 'Master_Combined_Payments')}
-              className="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span>{isHi ? '📥 समग्र बहीखाता Excel (CSV) में एक्सपोर्ट करें' : 'Export Master Excel (CSV)'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {transactions.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={handleSeedDemoPayments}
+                  className="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 px-3 py-2 rounded-xl text-xs font-bold border border-amber-500/30 transition cursor-pointer"
+                  title="Load demo data for testing"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{isHi ? 'डेमो पेमेंट्स लोड करें' : 'Load Demo Data'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleClearAllTestPayments}
+                  className="flex items-center space-x-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
+                  title="Clear all test records like Amit Sharma, Sunita Devi"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{isHi ? 'सभी टेस्ट पेमेंट्स साफ़ करें' : 'Clear All Test Payments'}</span>
+                </button>
+              )}
+
+              {/* Export All CSV Button */}
+              <button
+                type="button"
+                onClick={() => platformBankingService.exportToCsv(filteredTransactions, 'Master_Combined_Payments')}
+                className="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>{isHi ? '📥 Excel (CSV) एक्सपोर्ट' : 'Export Excel (CSV)'}</span>
+              </button>
+            </div>
           </div>
 
           {/* Search & Filters */}
@@ -688,6 +740,15 @@ export const PlatformBankingManager: React.FC = () => {
                             {isHi ? 'विवाद फ्लैग करें' : 'Flag Dispute'}
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSingleTx(tx.id)}
+                          className="text-slate-400 hover:text-rose-600 text-[10px] font-semibold block w-full text-right cursor-pointer pt-0.5"
+                          title="Delete transaction"
+                        >
+                          {isHi ? 'हटाएं (Delete)' : 'Delete'}
+                        </button>
                       </td>
                     </tr>
                   ))

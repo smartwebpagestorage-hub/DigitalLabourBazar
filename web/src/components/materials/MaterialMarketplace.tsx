@@ -191,12 +191,25 @@ export const MaterialMarketplace: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {products.map((product) => (
+            {products.map((product) => {
+              const supplier = materialMarketplaceService.getSupplierById(product.supplierId);
+              return (
               <div
                 key={product.id}
                 className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 hover:border-amber-400 transition flex flex-col justify-between"
               >
                 <div>
+                  {/* Product Image Thumbnail */}
+                  {product.imageUrl && (
+                    <div className="mb-3 rounded-xl overflow-hidden h-40 bg-slate-100 border border-slate-200">
+                      <img 
+                        src={product.imageUrl} 
+                        alt={product.name} 
+                        className="w-full h-full object-cover hover:scale-105 transition duration-300"
+                      />
+                    </div>
+                  )}
+
                   {/* Category and Stock Badge */}
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
@@ -248,8 +261,16 @@ export const MaterialMarketplace: React.FC = () => {
 
                   {/* Supplier info */}
                   <div className="mt-3 pt-3 border-t border-slate-100 text-xs">
-                    <div className="flex items-center space-x-1 text-slate-700 font-semibold truncate">
-                      <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <div className="flex items-center space-x-2 text-slate-700 font-semibold truncate">
+                      {supplier?.signboardUrl ? (
+                        <img 
+                          src={supplier.signboardUrl} 
+                          alt={supplier.businessName} 
+                          className="w-5 h-5 rounded-md object-cover border border-slate-300 shrink-0" 
+                        />
+                      ) : (
+                        <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                      )}
                       <span className="truncate">{product.supplierName}</span>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-slate-400 mt-0.5">
@@ -284,7 +305,8 @@ export const MaterialMarketplace: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

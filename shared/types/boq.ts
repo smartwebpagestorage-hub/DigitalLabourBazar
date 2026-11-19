@@ -136,6 +136,8 @@ export interface MaterialSupplier {
   minOrderValue: number;
   deliveryCharges: number;
   categoriesSupplied: MaterialCategory[];
+  signboardUrl?: string; // Shop sign board or storefront image
+  shopPhotoUrl?: string; // Additional shop / store photo
 }
 
 export interface MaterialEnquiry {

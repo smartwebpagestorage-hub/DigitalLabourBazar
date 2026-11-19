@@ -168,4 +168,19 @@ describe('SMART KAAM - Dual Payment Settlement & Escrow Commission System', () =
     expect(csvContent).toContain('Platform Commission (INR)');
     expect(csvContent).toContain('Net Worker Amount (INR)');
   });
+
+  it('supports wiping all mock banking transactions and re-seeding demo data', () => {
+    // Clear all transactions
+    platformBankingService.clearAllMockData();
+    expect(platformBankingService.getTransactions().length).toBe(0);
+
+    // Re-seed demo transactions
+    platformBankingService.seedDemoData();
+    expect(platformBankingService.getTransactions().length).toBeGreaterThan(0);
+
+    // Delete single transaction
+    const firstTx = platformBankingService.getTransactions()[0];
+    platformBankingService.deleteTransaction(firstTx.id);
+    expect(platformBankingService.getTransactions().some((t) => t.id === firstTx.id)).toBe(false);
+  });
 });

@@ -660,8 +660,8 @@ export const BackupRestoreManager: React.FC = () => {
                   <span>{isHi ? 'सावधानी: यह कार्रवाई सभी टेस्ट डेटा को हटा देगी' : 'Caution: This purges all test data'}</span>
                 </div>
                 <div className="text-[11px] space-y-1 text-slate-700 leading-relaxed">
-                  <p>🗑️ <strong>{isHi ? 'क्या साफ़ होगा:' : 'Will be cleaned:'}</strong> {isHi ? 'सभी गैर-एडमिन टेस्ट कामगार/ग्राहक, नौकरियां/Bids, अनुबंध, हाजिरी रिकॉर्ड, अग्रिम व रसीदें, विवाद व चैट्स।' : 'All non-admin test users, jobs, agreements, attendance, receipts & chats.'}</p>
-                  <p>🛡️ <strong>{isHi ? 'क्या सुरक्षित रहेगा:' : 'Will be preserved:'}</strong> {isHi ? 'सुपर एडमिन खाता, वेबसाइट कस्टमाइज़र, 22 कार्य श्रेणियां, बीओक्यू मंडी दरें, बैंक व UPI पेमेंट गेटवे।' : 'Super Admin account, CMS settings, categories, BOQ rates & platform banking.'}</p>
+                  <p>🗑️ <strong>{isHi ? 'क्या साफ़ होगा:' : 'Will be cleaned:'}</strong> {isHi ? 'सभी टेस्ट कामगार/ग्राहक, नौकरियां/बोलियां, अनुबंध, हाजिरी, पेमेंट्स व एस्क्रो लेन-देन (अमित शर्मा, सुनीता देवी, आदि), सामग्री बाज़ार के नमूना सप्लायर व सामग्रियां, विवाद व चैट्स।' : 'All non-admin test users, jobs, agreements, attendance, escrow/platform payments (Amit Sharma, Sunita Devi, etc.), marketplace sample suppliers & products, disputes & chats.'}</p>
+                  <p>🛡️ <strong>{isHi ? 'क्या सुरक्षित रहेगा:' : 'Will be preserved:'}</strong> {isHi ? 'सुपर एडमिन खाता, वेबसाइट कस्टमाइज़र, 22 कार्य श्रेणियां, बीओक्यू मंडी दरें, बैंक व UPI पेमेंट गेटवे खाते।' : 'Super Admin account, CMS settings, categories, BOQ rates & platform banking.'}</p>
                   <p>💾 <strong>{isHi ? 'डेटा सुरक्षा गारंटी:' : 'Safety Guarantee:'}</strong> {isHi ? 'साफ़ करने से ठीक पहले सिस्टम एक पूर्ण JSON बैकअप फ़ाइल डाउनलोड करेगा।' : 'A full JSON backup is automatically downloaded prior to deletion.'}</p>
                 </div>
               </div>
@@ -760,9 +760,9 @@ export const BackupRestoreManager: React.FC = () => {
             </div>
 
             {/* Cleaned Counts Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4 text-left">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4 text-left">
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                <div className="text-[10px] text-slate-500 font-bold">{isHi ? 'टेस्ट कामगार' : 'Test Users'}</div>
+                <div className="text-[10px] text-slate-500 font-bold">{isHi ? 'टेस्ट कामगार/यूजर' : 'Test Users'}</div>
                 <div className="text-lg font-black text-slate-900">{cleanReport.cleanedCounts.users}</div>
               </div>
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
@@ -776,6 +776,14 @@ export const BackupRestoreManager: React.FC = () => {
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                 <div className="text-[10px] text-slate-500 font-bold">{isHi ? 'रसीदें व चैट्स' : 'Receipts & Chats'}</div>
                 <div className="text-lg font-black text-slate-900">{cleanReport.cleanedCounts.receipts + cleanReport.cleanedCounts.chatMessages}</div>
+              </div>
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                <div className="text-[10px] text-slate-500 font-bold">{isHi ? 'टेस्ट पेमेंट्स / एस्क्रो' : 'Test Payments'}</div>
+                <div className="text-lg font-black text-slate-900">{cleanReport.cleanedCounts.bankingTransactions || 0}</div>
+              </div>
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                <div className="text-[10px] text-slate-500 font-bold">{isHi ? 'सामग्री व सप्लायर' : 'Materials / Suppliers'}</div>
+                <div className="text-lg font-black text-slate-900">{(cleanReport.cleanedCounts.materialProducts || 0) + (cleanReport.cleanedCounts.materialSuppliers || 0)}</div>
               </div>
             </div>
 

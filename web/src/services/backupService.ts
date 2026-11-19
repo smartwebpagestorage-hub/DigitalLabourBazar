@@ -15,6 +15,8 @@ import { jobsService } from './jobsService';
 import { agreementService } from './agreementService';
 import { ledgerService } from './ledgerService';
 import { adminService } from './adminService';
+import { platformBankingService } from './platformBankingService';
+import { materialMarketplaceService } from './materialMarketplaceService';
 
 export interface CleanTestDataReport {
   success: boolean;
@@ -32,6 +34,9 @@ export interface CleanTestDataReport {
     disputes: number;
     verifications: number;
     chatMessages: number;
+    bankingTransactions?: number;
+    materialProducts?: number;
+    materialSuppliers?: number;
   };
   preservedItems: string[];
   message: string;
@@ -487,7 +492,7 @@ class BackupService {
     const backupExport = await this.exportAndDownloadBackup(adminName);
     const latestSnapshot = this.getSafetySnapshots()[0];
 
-    const cleanedCounts = {
+    const cleanedCounts: CleanTestDataReport['cleanedCounts'] = {
       users: 0,
       jobs: 0,
       agreements: 0,
@@ -496,7 +501,10 @@ class BackupService {
       receipts: 0,
       disputes: 0,
       verifications: 0,
-      chatMessages: 0
+      chatMessages: 0,
+      bankingTransactions: 0,
+      materialProducts: 0,
+      materialSuppliers: 0
     };
 
     // Step 2: Clean Firestore Test Data if running in browser
@@ -553,6 +561,9 @@ class BackupService {
       cleanedCounts.verifications += await purgeEntireCollection('verifications');
       cleanedCounts.chatMessages += await purgeEntireCollection('conversations');
       cleanedCounts.chatMessages += await purgeEntireCollection('chat_conversations');
+      cleanedCounts.bankingTransactions = await purgeEntireCollection('platform_transactions');
+      cleanedCounts.materialProducts = await purgeEntireCollection('marketplace_products');
+      cleanedCounts.materialSuppliers = await purgeEntireCollection('marketplace_suppliers');
     }
 
     // Step 3: Clear all local service caches & mock data
@@ -561,6 +572,8 @@ class BackupService {
       agreementService.clearAllMockData();
       jobsService.clearAllMockData();
       adminService.clearAllMockData();
+      platformBankingService.clearAllMockData();
+      await materialMarketplaceService.clearAllMockData();
     } catch (e) {
       console.warn('Local service cache clear note:', e);
     }
@@ -579,9 +592,14 @@ class BackupService {
           'smart_kaam_fraud',
           'smart_kaam_verifications',
           'lb_chat_messages',
-          'lb_chat_conversations'
+          'lb_chat_conversations',
+          'labour_bazar_platform_transactions',
+          'labour_bazar_marketplace_products',
+          'labour_bazar_marketplace_suppliers'
         ];
         keysToClean.forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem('smart_kaam_banking_cleaned', 'true');
+        localStorage.setItem('smart_kaam_materials_cleaned', 'true');
       } catch (e) {
         console.warn('LocalStorage cleanup note:', e);
       }

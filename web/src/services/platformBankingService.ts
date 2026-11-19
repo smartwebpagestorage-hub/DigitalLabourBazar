@@ -10,6 +10,114 @@ import {
 
 const STORAGE_KEY_BANKING = 'labour_bazar_banking_config';
 const STORAGE_KEY_TRANSACTIONS = 'labour_bazar_platform_transactions';
+const STORAGE_KEY_BANKING_CLEANED = 'smart_kaam_banking_cleaned';
+
+export const INITIAL_DEMO_TRANSACTIONS: PlatformTransaction[] = [
+  {
+    id: 'tx_escrow_201',
+    invoiceNumber: 'INV-LB-2026-0091',
+    type: 'INBOUND_ESCROW',
+    amount: 6000,
+    baseAmount: 6000,
+    gstAmount: 0,
+    paymentMethod: 'UPI_QR',
+    payerId: 'cust_amit_sharma',
+    payerName: 'Amit Sharma (अमित शर्मा)',
+    payerMobile: '9810987654',
+    payeeId: 'wkr_rajesh_mason',
+    payeeName: 'Rajesh Mistri (राजेश मिस्त्री)',
+    payeeMobile: '8700383426',
+    utrNumber: '423189023412',
+    status: 'ESCROW_HOLD',
+    purpose: 'Advance for Stage 1 Foundation Brickwork',
+    agreementId: 'SK-AGR-2026-042',
+    jobTitle: 'Residential House Construction - Sector 15',
+    grossAmount: 6000,
+    commissionAmount: 300, // 5% of 6000
+    netWorkerAmount: 5700,
+    disputeStatus: 'NONE',
+    notes: 'Safely held in platform escrow. Release upon stage completion.',
+    createdAt: new Date(Date.now() - 3600000 * 20).toISOString(),
+    verifiedAt: new Date(Date.now() - 3600000 * 19).toISOString(),
+    verifiedBy: 'smart.webpage.storage@gmail.com'
+  },
+  {
+    id: 'tx_escrow_202',
+    invoiceNumber: 'INV-LB-2026-0092',
+    type: 'INBOUND_ESCROW',
+    amount: 4500,
+    baseAmount: 4500,
+    gstAmount: 0,
+    paymentMethod: 'UPI_DIRECT',
+    payerId: 'cust_sunita_devi',
+    payerName: 'Sunita Devi (सुनीता देवी)',
+    payerMobile: '9988776655',
+    payeeId: 'wkr_ramesh_painter',
+    payeeName: 'Ramesh Painter (रमेश पेंटर)',
+    payeeMobile: '9876543210',
+    utrNumber: '439912093481',
+    status: 'SUCCESS',
+    purpose: 'Advance for 3BHK Wall Putty & Plastic Paint',
+    agreementId: 'SK-AGR-2026-048',
+    jobTitle: 'Interior Painting - Sector 16',
+    grossAmount: 4500,
+    commissionAmount: 225, // 5% of 4500
+    netWorkerAmount: 4275,
+    payoutUtr: 'PAY-43991209999',
+    payoutDate: new Date(Date.now() - 3600000 * 2).toISOString(),
+    disputeStatus: 'NONE',
+    notes: 'Work inspected and verified. Net amount disbursed to worker UPI.',
+    createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
+    verifiedAt: new Date(Date.now() - 3600000 * 47).toISOString(),
+    verifiedBy: 'smart.webpage.storage@gmail.com'
+  },
+  {
+    id: 'tx_escrow_203',
+    invoiceNumber: 'INV-LB-2026-0093',
+    type: 'INBOUND_ESCROW',
+    amount: 3500,
+    baseAmount: 3500,
+    gstAmount: 0,
+    paymentMethod: 'UPI_QR',
+    payerId: 'cust_rahul_builders',
+    payerName: 'Rahul Builders (राहुल बिल्डर्स)',
+    payerMobile: '9811223399',
+    payeeId: 'wkr_kallu_helper',
+    payeeName: 'Kallu Ram Helper (कल्लू राम)',
+    payeeMobile: '9711882233',
+    utrNumber: '431189992014',
+    status: 'DISPUTED',
+    purpose: 'Trench Excavation Advance',
+    agreementId: 'SK-AGR-2026-051',
+    jobTitle: 'Plot Leveling & Trenching - Ballabgarh',
+    grossAmount: 3500,
+    commissionAmount: 175,
+    netWorkerAmount: 3325,
+    disputeStatus: 'DISPUTED',
+    disputeReason: 'Customer reported worker delayed site arrival by 2 days.',
+    disputeNotes: 'Under review by Admin dispute team.',
+    notes: 'Escrow frozen pending mediation.',
+    createdAt: new Date(Date.now() - 3600000 * 10).toISOString()
+  },
+  {
+    id: 'tx_sub_101',
+    invoiceNumber: 'INV-LB-2026-0041',
+    type: 'INBOUND_SUBSCRIPTION',
+    amount: 589,
+    baseAmount: 499,
+    gstAmount: 90,
+    paymentMethod: 'UPI_QR',
+    payerId: 'user_ramesh_mason',
+    payerName: 'Rajesh Mistri (राजेश)',
+    payerMobile: '8700383426',
+    utrNumber: '423189023412',
+    status: 'SUCCESS',
+    purpose: 'Mason Monthly Pro Verified Membership',
+    createdAt: new Date(Date.now() - 3600000 * 72).toISOString(),
+    verifiedAt: new Date(Date.now() - 3600000 * 71).toISOString(),
+    verifiedBy: 'smart.webpage.storage@gmail.com'
+  }
+];
 
 class PlatformBankingService {
   private config: PlatformBankingConfig;
@@ -63,6 +171,10 @@ class PlatformBankingService {
 
   private loadTransactionsFromStorage(): PlatformTransaction[] {
     try {
+      const isCleaned = this.safeGetItem(STORAGE_KEY_BANKING_CLEANED);
+      if (isCleaned === 'true') {
+        return [];
+      }
       const data = this.safeGetItem(STORAGE_KEY_TRANSACTIONS);
       if (data) {
         return JSON.parse(data);
@@ -71,113 +183,37 @@ class PlatformBankingService {
       console.warn('Failed to parse transactions from storage', e);
     }
     
-    // Initial high-fidelity transactions for both Escrow, Payouts, Subscriptions & Disputes
-    return [
-      {
-        id: 'tx_escrow_201',
-        invoiceNumber: 'INV-LB-2026-0091',
-        type: 'INBOUND_ESCROW',
-        amount: 6000,
-        baseAmount: 6000,
-        gstAmount: 0,
-        paymentMethod: 'UPI_QR',
-        payerId: 'cust_amit_sharma',
-        payerName: 'Amit Sharma (अमित शर्मा)',
-        payerMobile: '9810987654',
-        payeeId: 'wkr_rajesh_mason',
-        payeeName: 'Rajesh Mistri (राजेश मिस्त्री)',
-        payeeMobile: '8700383426',
-        utrNumber: '423189023412',
-        status: 'ESCROW_HOLD',
-        purpose: 'Advance for Stage 1 Foundation Brickwork',
-        agreementId: 'SK-AGR-2026-042',
-        jobTitle: 'Residential House Construction - Sector 15',
-        grossAmount: 6000,
-        commissionAmount: 300, // 5% of 6000
-        netWorkerAmount: 5700,
-        disputeStatus: 'NONE',
-        notes: 'Safely held in platform escrow. Release upon stage completion.',
-        createdAt: new Date(Date.now() - 3600000 * 20).toISOString(),
-        verifiedAt: new Date(Date.now() - 3600000 * 19).toISOString(),
-        verifiedBy: 'smart.webpage.storage@gmail.com'
-      },
-      {
-        id: 'tx_escrow_202',
-        invoiceNumber: 'INV-LB-2026-0092',
-        type: 'INBOUND_ESCROW',
-        amount: 4500,
-        baseAmount: 4500,
-        gstAmount: 0,
-        paymentMethod: 'UPI_DIRECT',
-        payerId: 'cust_sunita_devi',
-        payerName: 'Sunita Devi (सुनीता देवी)',
-        payerMobile: '9988776655',
-        payeeId: 'wkr_ramesh_painter',
-        payeeName: 'Ramesh Painter (रमेश पेंटर)',
-        payeeMobile: '9876543210',
-        utrNumber: '439912093481',
-        status: 'SUCCESS',
-        purpose: 'Advance for 3BHK Wall Putty & Plastic Paint',
-        agreementId: 'SK-AGR-2026-048',
-        jobTitle: 'Interior Painting - Sector 16',
-        grossAmount: 4500,
-        commissionAmount: 225, // 5% of 4500
-        netWorkerAmount: 4275,
-        payoutUtr: 'PAY-43991209999',
-        payoutDate: new Date(Date.now() - 3600000 * 2).toISOString(),
-        disputeStatus: 'NONE',
-        notes: 'Work inspected and verified. Net amount disbursed to worker UPI.',
-        createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-        verifiedAt: new Date(Date.now() - 3600000 * 47).toISOString(),
-        verifiedBy: 'smart.webpage.storage@gmail.com'
-      },
-      {
-        id: 'tx_escrow_203',
-        invoiceNumber: 'INV-LB-2026-0093',
-        type: 'INBOUND_ESCROW',
-        amount: 3500,
-        baseAmount: 3500,
-        gstAmount: 0,
-        paymentMethod: 'UPI_QR',
-        payerId: 'cust_rahul_builders',
-        payerName: 'Rahul Builders (राहुल बिल्डर्स)',
-        payerMobile: '9811223399',
-        payeeId: 'wkr_kallu_helper',
-        payeeName: 'Kallu Ram Helper (कल्लू राम)',
-        payeeMobile: '9711882233',
-        utrNumber: '431189992014',
-        status: 'DISPUTED',
-        purpose: 'Trench Excavation Advance',
-        agreementId: 'SK-AGR-2026-051',
-        jobTitle: 'Plot Leveling & Trenching - Ballabgarh',
-        grossAmount: 3500,
-        commissionAmount: 175,
-        netWorkerAmount: 3325,
-        disputeStatus: 'DISPUTED',
-        disputeReason: 'Customer reported worker delayed site arrival by 2 days.',
-        disputeNotes: 'Under review by Admin dispute team.',
-        notes: 'Escrow frozen pending mediation.',
-        createdAt: new Date(Date.now() - 3600000 * 10).toISOString()
-      },
-      {
-        id: 'tx_sub_101',
-        invoiceNumber: 'INV-LB-2026-0041',
-        type: 'INBOUND_SUBSCRIPTION',
-        amount: 589,
-        baseAmount: 499,
-        gstAmount: 90,
-        paymentMethod: 'UPI_QR',
-        payerId: 'user_ramesh_mason',
-        payerName: 'Rajesh Mistri (राजेश)',
-        payerMobile: '8700383426',
-        utrNumber: '423189023412',
-        status: 'SUCCESS',
-        purpose: 'Mason Monthly Pro Verified Membership',
-        createdAt: new Date(Date.now() - 3600000 * 72).toISOString(),
-        verifiedAt: new Date(Date.now() - 3600000 * 71).toISOString(),
-        verifiedBy: 'smart.webpage.storage@gmail.com'
-      }
-    ];
+    // Initial demo transactions for both Escrow, Payouts, Subscriptions & Disputes
+    return [...INITIAL_DEMO_TRANSACTIONS];
+  }
+
+  /**
+   * Purge all mock/test transactions for clean production start
+   */
+  public clearAllMockData(): void {
+    this.transactions = [];
+    this.safeSetItem(STORAGE_KEY_TRANSACTIONS, JSON.stringify([]));
+    this.safeSetItem(STORAGE_KEY_BANKING_CLEANED, 'true');
+    this.notifyListeners();
+  }
+
+  /**
+   * Load initial high-fidelity demo transactions for testing
+   */
+  public seedDemoData(): void {
+    this.transactions = [...INITIAL_DEMO_TRANSACTIONS];
+    this.safeSetItem(STORAGE_KEY_TRANSACTIONS, JSON.stringify(this.transactions));
+    this.safeSetItem(STORAGE_KEY_BANKING_CLEANED, 'false');
+    this.notifyListeners();
+  }
+
+  /**
+   * Delete an individual transaction
+   */
+  public deleteTransaction(txId: string): void {
+    this.transactions = this.transactions.filter((t) => t.id !== txId);
+    this.safeSetItem(STORAGE_KEY_TRANSACTIONS, JSON.stringify(this.transactions));
+    this.notifyListeners();
   }
 
   private initFirestoreSync() {

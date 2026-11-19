@@ -4,6 +4,7 @@ import {
   setDoc, 
   updateDoc, 
   deleteDoc, 
+  getDocs,
   onSnapshot, 
   writeBatch 
 } from 'firebase/firestore';
@@ -14,6 +15,7 @@ const COLLECTION_PRODUCTS = 'marketplace_products';
 const COLLECTION_SUPPLIERS = 'marketplace_suppliers';
 const LOCAL_STORAGE_PRODUCTS = 'labour_bazar_marketplace_products';
 const LOCAL_STORAGE_SUPPLIERS = 'labour_bazar_marketplace_suppliers';
+const STORAGE_KEY_MATERIALS_CLEANED = 'smart_kaam_materials_cleaned';
 
 export const INITIAL_SUPPLIERS: MaterialSupplier[] = [
   {
@@ -321,6 +323,14 @@ class MaterialMarketplaceService {
   private init() {
     // 1. Read cached local items
     if (typeof window !== 'undefined' && window.localStorage) {
+      const isCleaned = localStorage.getItem(STORAGE_KEY_MATERIALS_CLEANED);
+      if (isCleaned === 'true') {
+        this.products = [];
+        this.suppliers = [];
+        this.startFirestoreSync();
+        return;
+      }
+
       const cachedProds = localStorage.getItem(LOCAL_STORAGE_PRODUCTS);
       const cachedSups = localStorage.getItem(LOCAL_STORAGE_SUPPLIERS);
 
@@ -345,6 +355,10 @@ class MaterialMarketplaceService {
   }
 
   private startFirestoreSync() {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
     try {
       const prodRef = collection(db, COLLECTION_PRODUCTS);
       onSnapshot(
@@ -356,7 +370,7 @@ class MaterialMarketplaceService {
             this.products = list;
             this.safeSetLocal(LOCAL_STORAGE_PRODUCTS, JSON.stringify(list));
             this.notify();
-          } else if (auth.currentUser) {
+          } else if (auth.currentUser && (!window.localStorage || localStorage.getItem(STORAGE_KEY_MATERIALS_CLEANED) !== 'true')) {
             this.seedFirestoreProducts().catch(() => {});
           }
         },
@@ -373,7 +387,7 @@ class MaterialMarketplaceService {
             this.suppliers = list;
             this.safeSetLocal(LOCAL_STORAGE_SUPPLIERS, JSON.stringify(list));
             this.notify();
-          } else if (auth.currentUser) {
+          } else if (auth.currentUser && (!window.localStorage || localStorage.getItem(STORAGE_KEY_MATERIALS_CLEANED) !== 'true')) {
             this.seedFirestoreSuppliers().catch(() => {});
           }
         },
@@ -473,14 +487,16 @@ class MaterialMarketplaceService {
    */
   public async addProduct(product: MaterialProduct): Promise<void> {
     this.products.unshift(product);
-    localStorage.setItem(LOCAL_STORAGE_PRODUCTS, JSON.stringify(this.products));
+    this.safeSetLocal(LOCAL_STORAGE_PRODUCTS, JSON.stringify(this.products));
     this.notify();
 
-    try {
-      const ref = doc(db, COLLECTION_PRODUCTS, product.id);
-      await setDoc(ref, product);
-    } catch (err) {
-      console.error('[MaterialMarketplace] Error adding product to Firestore:', err);
+    if (typeof window !== 'undefined' && auth.currentUser) {
+      try {
+        const ref = doc(db, COLLECTION_PRODUCTS, product.id);
+        await setDoc(ref, product);
+      } catch (err) {
+        console.error('[MaterialMarketplace] Error adding product to Firestore:', err);
+      }
     }
   }
 
@@ -488,41 +504,124 @@ class MaterialMarketplaceService {
     const idx = this.products.findIndex((p) => p.id === id);
     if (idx !== -1) {
       this.products[idx] = { ...this.products[idx], ...updates };
-      localStorage.setItem(LOCAL_STORAGE_PRODUCTS, JSON.stringify(this.products));
+      this.safeSetLocal(LOCAL_STORAGE_PRODUCTS, JSON.stringify(this.products));
       this.notify();
     }
 
-    try {
-      const ref = doc(db, COLLECTION_PRODUCTS, id);
-      await updateDoc(ref, updates);
-    } catch (err) {
-      console.error('[MaterialMarketplace] Error updating product in Firestore:', err);
+    if (typeof window !== 'undefined' && auth.currentUser) {
+      try {
+        const ref = doc(db, COLLECTION_PRODUCTS, id);
+        await updateDoc(ref, updates);
+      } catch (err) {
+        console.error('[MaterialMarketplace] Error updating product in Firestore:', err);
+      }
     }
   }
 
   public async deleteProduct(id: string): Promise<void> {
     this.products = this.products.filter((p) => p.id !== id);
-    localStorage.setItem(LOCAL_STORAGE_PRODUCTS, JSON.stringify(this.products));
+    this.safeSetLocal(LOCAL_STORAGE_PRODUCTS, JSON.stringify(this.products));
     this.notify();
 
-    try {
-      const ref = doc(db, COLLECTION_PRODUCTS, id);
-      await deleteDoc(ref);
-    } catch (err) {
-      console.error('[MaterialMarketplace] Error deleting product in Firestore:', err);
+    if (typeof window !== 'undefined' && auth.currentUser) {
+      try {
+        const ref = doc(db, COLLECTION_PRODUCTS, id);
+        await deleteDoc(ref);
+      } catch (err) {
+        console.error('[MaterialMarketplace] Error deleting product in Firestore:', err);
+      }
     }
   }
 
   public async addSupplier(supplier: MaterialSupplier): Promise<void> {
     this.suppliers.push(supplier);
-    localStorage.setItem(LOCAL_STORAGE_SUPPLIERS, JSON.stringify(this.suppliers));
+    this.safeSetLocal(LOCAL_STORAGE_SUPPLIERS, JSON.stringify(this.suppliers));
     this.notify();
 
-    try {
-      const ref = doc(db, COLLECTION_SUPPLIERS, supplier.id);
-      await setDoc(ref, supplier);
-    } catch (err) {
-      console.error('[MaterialMarketplace] Error adding supplier to Firestore:', err);
+    if (typeof window !== 'undefined' && auth.currentUser) {
+      try {
+        const ref = doc(db, COLLECTION_SUPPLIERS, supplier.id);
+        await setDoc(ref, supplier);
+      } catch (err) {
+        console.error('[MaterialMarketplace] Error adding supplier to Firestore:', err);
+      }
+    }
+  }
+
+  public async updateSupplier(id: string, updates: Partial<MaterialSupplier>): Promise<void> {
+    const idx = this.suppliers.findIndex((s) => s.id === id);
+    if (idx !== -1) {
+      this.suppliers[idx] = { ...this.suppliers[idx], ...updates };
+      this.safeSetLocal(LOCAL_STORAGE_SUPPLIERS, JSON.stringify(this.suppliers));
+      this.notify();
+    }
+
+    if (typeof window !== 'undefined' && auth.currentUser) {
+      try {
+        const ref = doc(db, COLLECTION_SUPPLIERS, id);
+        await updateDoc(ref, updates);
+      } catch (err) {
+        console.error('[MaterialMarketplace] Error updating supplier in Firestore:', err);
+      }
+    }
+  }
+
+  public async deleteSupplier(id: string): Promise<void> {
+    this.suppliers = this.suppliers.filter((s) => s.id !== id);
+    this.safeSetLocal(LOCAL_STORAGE_SUPPLIERS, JSON.stringify(this.suppliers));
+    this.notify();
+
+    if (typeof window !== 'undefined' && auth.currentUser) {
+      try {
+        const ref = doc(db, COLLECTION_SUPPLIERS, id);
+        await deleteDoc(ref);
+      } catch (err) {
+        console.error('[MaterialMarketplace] Error deleting supplier in Firestore:', err);
+      }
+    }
+  }
+
+  /**
+   * Purge all mock/demo material products and suppliers for a completely fresh start
+   */
+  public async clearAllMockData(): Promise<void> {
+    this.products = [];
+    this.suppliers = [];
+    this.safeSetLocal(LOCAL_STORAGE_PRODUCTS, JSON.stringify([]));
+    this.safeSetLocal(LOCAL_STORAGE_SUPPLIERS, JSON.stringify([]));
+    this.safeSetLocal(STORAGE_KEY_MATERIALS_CLEANED, 'true');
+    this.notify();
+
+    if (typeof window !== 'undefined' && auth.currentUser) {
+      try {
+        const pSnap = await getDocs(collection(db, COLLECTION_PRODUCTS));
+        for (const d of pSnap.docs) {
+          await deleteDoc(doc(db, COLLECTION_PRODUCTS, d.id)).catch(() => {});
+        }
+        const sSnap = await getDocs(collection(db, COLLECTION_SUPPLIERS));
+        for (const d of sSnap.docs) {
+          await deleteDoc(doc(db, COLLECTION_SUPPLIERS, d.id)).catch(() => {});
+        }
+      } catch (e) {
+        // offline fallback
+      }
+    }
+  }
+
+  /**
+   * Restore default sample materials and suppliers for testing
+   */
+  public async seedDemoData(): Promise<void> {
+    this.products = [...INITIAL_PRODUCTS];
+    this.suppliers = [...INITIAL_SUPPLIERS];
+    this.safeSetLocal(LOCAL_STORAGE_PRODUCTS, JSON.stringify(this.products));
+    this.safeSetLocal(LOCAL_STORAGE_SUPPLIERS, JSON.stringify(this.suppliers));
+    this.safeSetLocal(STORAGE_KEY_MATERIALS_CLEANED, 'false');
+    this.notify();
+
+    if (typeof window !== 'undefined' && auth.currentUser) {
+      await this.seedFirestoreProducts();
+      await this.seedFirestoreSuppliers();
     }
   }
 
