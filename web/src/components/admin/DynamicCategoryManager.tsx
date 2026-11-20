@@ -161,6 +161,20 @@ export const DynamicCategoryManager: React.FC = () => {
     setTimeout(() => setMessage(''), 3500);
   };
 
+  const openEditCategory = (cat: DynamicCategory) => {
+    setSelectedCategoryId(cat.id);
+    setEditCatNameEn(cat.nameEn);
+    setEditCatNameHi(cat.nameHi);
+    setEditCatDescEn(cat.descriptionEn || '');
+    setEditCatDescHi(cat.descriptionHi || '');
+    setEditCatIcon(cat.icon || '🌾');
+    setEditCatImageUrl(cat.imageUrl || '');
+    setEditCatColorScheme(cat.colorScheme || 'bg-emerald-600');
+    setEditCatDailyRate(cat.dailyBaseRate || 850);
+    setEditCatHourlyRate(cat.hourlyRate || 120);
+    setShowEditCategoryModal(true);
+  };
+
   const handleUpdateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCategory || !editCatNameEn || !editCatNameHi) return;
@@ -319,6 +333,18 @@ export const DynamicCategoryManager: React.FC = () => {
         </div>
       )}
 
+      {/* Admin Quick Guide Banner */}
+      <div className="mt-3.5 p-3 bg-sky-50 border border-sky-200 text-sky-900 rounded-xl text-xs flex items-center justify-between">
+        <div className="flex items-center space-x-2 leading-relaxed">
+          <Edit3 className="w-4 h-4 text-blue-600 shrink-0" />
+          <span>
+            {language === 'hi' 
+              ? '💡 श्रेणी की फोटो, नाम या दरें बदलने के लिए: बायीं सूची में किसी भी श्रेणी के सामने दिए गए ✏️ (एडिट) बटन पर क्लिक करें या श्रेणी चुनकर दायीं तरफ "✏️ श्रेणी व फोटो बदलें" बटन दबाएं।'
+              : '💡 To edit a category\'s photo, name, or rates: click the ✏️ Edit button next to any category on the left, or select it and click "✏️ Edit Category & Photo".'}
+          </span>
+        </div>
+      </div>
+
       {/* Main Split Layout: Left Category Tabs, Right Skills List */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
         {/* Left: Category List Tabs */}
@@ -332,37 +358,57 @@ export const DynamicCategoryManager: React.FC = () => {
             </span>
           </div>
 
-          <div className="space-y-1.5 max-h-[520px] overflow-y-auto pr-1">
+          <div className="space-y-1.5 max-h-[560px] overflow-y-auto pr-1">
             {categories.map((cat) => (
-              <button
+              <div
                 key={cat.id}
                 onClick={() => setSelectedCategoryId(cat.id)}
-                className={`w-full text-left p-3 rounded-xl border transition flex items-center justify-between text-xs font-medium ${
+                className={`w-full p-2.5 rounded-xl border transition flex items-center justify-between text-xs cursor-pointer ${
                   selectedCategoryId === cat.id
                     ? 'border-blue-500 bg-sky-50 text-blue-950 font-bold shadow-sm ring-1 ring-blue-500/30'
                     : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
                 }`}
               >
-                <div>
-                  <div className="text-slate-900 font-bold">
-                    {language === 'hi' ? cat.nameHi : cat.nameEn}
+                <div className="flex items-center space-x-2.5 flex-1 min-w-0 pr-2">
+                  <div className={`w-8 h-8 rounded-lg ${cat.colorScheme || 'bg-blue-600'} text-white flex items-center justify-center text-sm font-bold shrink-0 overflow-hidden shadow-2xs`}>
+                    {cat.imageUrl ? (
+                      <img src={cat.imageUrl} alt={cat.nameEn} className="w-full h-full object-cover" />
+                    ) : (
+                      <span>{cat.icon || '🌾'}</span>
+                    )}
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    {language === 'hi' ? cat.nameEn : cat.nameHi}
+                  <div className="truncate">
+                    <div className="text-slate-900 font-bold truncate">
+                      {language === 'hi' ? cat.nameHi : cat.nameEn}
+                    </div>
+                    <div className="text-[10px] text-slate-500 truncate">
+                      {language === 'hi' ? cat.nameEn : cat.nameHi}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-1.5">
+                <div className="flex items-center space-x-1.5 shrink-0">
                   <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-bold">
-                    {cat.skills.length} {language === 'hi' ? 'कौशल' : 'Skills'}
+                    {cat.skills.length}
                   </span>
                   {!cat.isActive && (
                     <span className="text-[9px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-bold">
                       Off
                     </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditCategory(cat);
+                    }}
+                    className="p-1.5 rounded-lg bg-sky-100 hover:bg-blue-600 text-blue-700 hover:text-white transition shadow-2xs border border-sky-200 cursor-pointer"
+                    title={language === 'hi' ? `${cat.nameHi} की फोटो, नाम व विवरण संपादित करें` : `Edit ${cat.nameEn}`}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         </div>
@@ -414,23 +460,12 @@ export const DynamicCategoryManager: React.FC = () => {
                   </button>
 
                   <button
-                    onClick={() => {
-                      setEditCatNameEn(selectedCategory.nameEn);
-                      setEditCatNameHi(selectedCategory.nameHi);
-                      setEditCatDescEn(selectedCategory.descriptionEn);
-                      setEditCatDescHi(selectedCategory.descriptionHi);
-                      setEditCatIcon(selectedCategory.icon || '🌾');
-                      setEditCatImageUrl(selectedCategory.imageUrl || '');
-                      setEditCatColorScheme(selectedCategory.colorScheme || 'bg-emerald-600');
-                      setEditCatDailyRate(selectedCategory.dailyBaseRate || 850);
-                      setEditCatHourlyRate(selectedCategory.hourlyRate || 120);
-                      setShowEditCategoryModal(true);
-                    }}
-                    className="flex items-center space-x-1.5 bg-sky-100 hover:bg-sky-200 text-blue-900 font-bold px-3 py-1.5 rounded-xl text-xs transition border border-sky-300"
-                    title={language === 'hi' ? 'श्रेणी विवरण व लोगो संपादित करें' : 'Edit Category Details & Logo'}
+                    onClick={() => openEditCategory(selectedCategory)}
+                    className="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs transition shadow-xs cursor-pointer"
+                    title={language === 'hi' ? 'श्रेणी विवरण, फोटो व दरें संपादित करें' : 'Edit Category Details & Logo'}
                   >
-                    <Edit3 className="w-3.5 h-3.5 text-blue-700" />
-                    <span>{language === 'hi' ? 'संपादित करें' : 'Edit'}</span>
+                    <Edit3 className="w-3.5 h-3.5 text-white" />
+                    <span>{language === 'hi' ? '✏️ श्रेणी व फोटो बदलें' : '✏️ Edit Category & Photo'}</span>
                   </button>
 
                   <button
@@ -541,18 +576,22 @@ export const DynamicCategoryManager: React.FC = () => {
 
       {/* Modal: Add Category */}
       {showAddCategoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
-            <div className="bg-sky-900 text-white px-5 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm p-3 sm:p-4 flex items-center justify-center">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md my-auto overflow-hidden border border-slate-200 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95">
+            <div className="bg-sky-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
               <h4 className="font-bold text-sm">
                 {language === 'hi' ? 'नई कार्य श्रेणी जोड़ें (Save to Firestore)' : 'Create New Trade Category'}
               </h4>
-              <button onClick={() => setShowAddCategoryModal(false)} className="text-slate-300 hover:text-white">
+              <button 
+                type="button"
+                onClick={() => setShowAddCategoryModal(false)} 
+                className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-sky-800 transition"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateCategory} className="p-5 space-y-3.5 text-xs sm:text-sm">
+            <form onSubmit={handleCreateCategory} className="p-5 space-y-3.5 text-xs sm:text-sm overflow-y-auto flex-1">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
                   Category Name (English) *
@@ -716,17 +755,17 @@ export const DynamicCategoryManager: React.FC = () => {
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end space-x-2">
+              <div className="pt-3 pb-1 border-t border-slate-100 flex items-center justify-end space-x-2 shrink-0 bg-white sticky bottom-0">
                 <button
                   type="button"
                   onClick={() => setShowAddCategoryModal(false)}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50"
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                 >
                   {language === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
                 >
                   {language === 'hi' ? 'Firestore में सहेजें' : 'Save Category'}
                 </button>
@@ -738,9 +777,9 @@ export const DynamicCategoryManager: React.FC = () => {
 
       {/* Modal: Add Skill */}
       {showAddSkillModal && selectedCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
-            <div className="bg-sky-900 text-white px-5 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm p-3 sm:p-4 flex items-center justify-center">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md my-auto overflow-hidden border border-slate-200 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95">
+            <div className="bg-sky-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
               <div>
                 <h4 className="font-bold text-sm">
                   {language === 'hi' ? 'श्रेणी में नया कौशल जोड़ें' : 'Add Skill to Category'}
@@ -749,12 +788,16 @@ export const DynamicCategoryManager: React.FC = () => {
                   {language === 'hi' ? selectedCategory.nameHi : selectedCategory.nameEn}
                 </p>
               </div>
-              <button onClick={() => setShowAddSkillModal(false)} className="text-slate-300 hover:text-white">
+              <button 
+                type="button"
+                onClick={() => setShowAddSkillModal(false)} 
+                className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-sky-800 transition"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateSkill} className="p-5 space-y-3 text-xs sm:text-sm">
+            <form onSubmit={handleCreateSkill} className="p-5 space-y-3 text-xs sm:text-sm overflow-y-auto flex-1">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
                   Skill Name (English) *
@@ -825,17 +868,17 @@ export const DynamicCategoryManager: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-end space-x-2">
+              <div className="pt-3 pb-1 border-t border-slate-100 flex items-center justify-end space-x-2 shrink-0 bg-white sticky bottom-0">
                 <button
                   type="button"
                   onClick={() => setShowAddSkillModal(false)}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50"
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                 >
                   {language === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
                 >
                   {language === 'hi' ? 'कौशल जोड़ें' : 'Add Skill'}
                 </button>
@@ -847,23 +890,27 @@ export const DynamicCategoryManager: React.FC = () => {
 
       {/* Modal: Edit Category */}
       {showEditCategoryModal && selectedCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
-            <div className="bg-sky-950 text-white px-5 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm p-3 sm:p-4 flex items-center justify-center">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md my-auto overflow-hidden border border-slate-200 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95">
+            <div className="bg-sky-950 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
               <div>
                 <h4 className="font-bold text-sm">
-                  {language === 'hi' ? 'श्रेणी विवरण संपादित करें' : 'Edit Category Details'}
+                  {language === 'hi' ? 'श्रेणी, फोटो व विवरण संपादित करें' : 'Edit Category Details & Photo'}
                 </h4>
                 <p className="text-[11px] text-sky-200">
                   ID: <span className="font-mono">{selectedCategory.id}</span>
                 </p>
               </div>
-              <button onClick={() => setShowEditCategoryModal(false)} className="text-slate-300 hover:text-white">
+              <button 
+                type="button"
+                onClick={() => setShowEditCategoryModal(false)} 
+                className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-sky-900 transition"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleUpdateCategory} className="p-5 space-y-3.5 text-xs sm:text-sm">
+            <form onSubmit={handleUpdateCategory} className="p-5 space-y-3.5 text-xs sm:text-sm overflow-y-auto flex-1">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
                   Category Name (English) *
@@ -1023,19 +1070,19 @@ export const DynamicCategoryManager: React.FC = () => {
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end space-x-2">
+              <div className="pt-3 pb-1 border-t border-slate-100 flex items-center justify-end space-x-2 shrink-0 bg-white sticky bottom-0">
                 <button
                   type="button"
                   onClick={() => setShowEditCategoryModal(false)}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50"
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                 >
                   {language === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
                 >
-                  {language === 'hi' ? 'अपडेट करें व Firestore में सहेजें' : 'Save Changes'}
+                  {language === 'hi' ? 'परिवर्तन सहेजें (Update in Firestore)' : 'Update in Firestore'}
                 </button>
               </div>
             </form>
@@ -1045,9 +1092,9 @@ export const DynamicCategoryManager: React.FC = () => {
 
       {/* Modal: Edit Skill */}
       {showEditSkillModal && editingSkill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
-            <div className="bg-sky-900 text-white px-5 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm p-3 sm:p-4 flex items-center justify-center">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md my-auto overflow-hidden border border-slate-200 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95">
+            <div className="bg-sky-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
               <div>
                 <h4 className="font-bold text-sm">
                   {language === 'hi' ? 'कौशल विवरण संपादित करें' : 'Edit Skill Details'}
@@ -1056,12 +1103,16 @@ export const DynamicCategoryManager: React.FC = () => {
                   ID: <span className="font-mono">{editingSkill.id}</span>
                 </p>
               </div>
-              <button onClick={() => setShowEditSkillModal(false)} className="text-slate-300 hover:text-white">
+              <button 
+                type="button"
+                onClick={() => setShowEditSkillModal(false)} 
+                className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-sky-800 transition"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleUpdateSkill} className="p-5 space-y-3 text-xs sm:text-sm">
+            <form onSubmit={handleUpdateSkill} className="p-5 space-y-3 text-xs sm:text-sm overflow-y-auto flex-1">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
                   Skill Name (English) *
@@ -1130,17 +1181,17 @@ export const DynamicCategoryManager: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-end space-x-2">
+              <div className="pt-3 pb-1 border-t border-slate-100 flex items-center justify-end space-x-2 shrink-0 bg-white sticky bottom-0">
                 <button
                   type="button"
                   onClick={() => setShowEditSkillModal(false)}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50"
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                 >
                   {language === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
                 >
                   {language === 'hi' ? 'कौशल अपडेट करें' : 'Save Changes'}
                 </button>
