@@ -16,8 +16,10 @@ import {
   signInWithEmailAndPassword, 
   signOut, 
   onAuthStateChanged,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  updatePassword
 } from 'firebase/auth';
+import { phoneAuthService } from '../services/phoneAuthService';
 
 interface AuthContextType {
   currentUser: UserProfile | null;
@@ -25,6 +27,8 @@ interface AuthContextType {
   isLoading: boolean;
   loginWithEmailPassword: (email: string, pass: string) => Promise<void>;
   sendPasswordResetLink: (email: string) => Promise<void>;
+  checkMobileExists: (phone: string) => Promise<boolean>;
+  resetPasswordWithMobileOtp: (phone: string, otp: string, newPassword: string) => Promise<void>;
   loginWithPhoneOtp: (phone: string, otp: string) => Promise<void>;
   sendEmailOtp: (email: string) => Promise<string>;
   loginWithEmailOtp: (email: string, otp: string, expectedOtp: string) => Promise<void>;
@@ -144,27 +148,78 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loginWithEmailPassword = async (email: string, pass: string) => {
     setIsLoading(true);
     try {
-      const cleanEmail = email.trim().toLowerCase();
-      let uid = '';
-      try {
-        const cred = await signInWithEmailAndPassword(auth, cleanEmail, pass);
-        uid = cred.user.uid;
-      } catch (authErr: any) {
-        let msg = authErr.message || 'Login failed';
-        if (authErr.code === 'auth/wrong-password' || authErr.code === 'auth/invalid-credential') {
-          msg = 'गलत पासवर्ड दर्ज किया गया है। यदि आप पासवर्ड भूल गए हैं, तो कृपया नीचे "पासवर्ड भूल गए?" लिंक पर क्लिक करके ईमेल पर रीसेट लिंक प्राप्त करें।';
-        } else if (authErr.code === 'auth/user-not-found') {
-          msg = 'इस ईमेल पते के साथ कोई पंजीकृत खाता नहीं मिला। कृपया पहले नया पंजीकरण (Sign Up) करें।';
-        } else if (authErr.code === 'auth/invalid-email') {
-          msg = 'कृपया एक मान्य ईमेल पता दर्ज करें।';
-        } else if (authErr.code === 'auth/user-disabled') {
-          msg = 'यह खाता व्यवस्थापक द्वारा निलंबित या ब्लॉक कर दिया गया है।';
-        } else if (authErr.code === 'auth/too-many-requests') {
-          msg = 'बहुत सारे असफल प्रयास किए गए हैं। कृपया कुछ मिनट बाद पुनः प्रयास करें या पासवर्ड रीसेट करें।';
+      let cleanIdentifier = email.trim().toLowerCase();
+      const cleanDigits = cleanIdentifier.replace(/[^0-9]/g, '');
+
+      let targetEmail = cleanIdentifier;
+      let matchedUserFromPhone: UserProfile | null = null;
+      let matchedDocId = '';
+
+      // If user typed 10-digit mobile number, resolve their registered account
+      if (!cleanIdentifier.includes('@') && cleanDigits.length === 10) {
+        const formatted = `+91${cleanDigits}`;
+        try {
+          const usersCol = collection(db, 'users');
+          const q = query(usersCol, where('mobileNumber', '==', formatted));
+          const snap = await getDocs(q);
+          if (!snap.empty) {
+            matchedDocId = snap.docs[0].id;
+            matchedUserFromPhone = snap.docs[0].data() as UserProfile;
+            targetEmail = (matchedUserFromPhone.email || `${cleanDigits}@smartkaam.in`).toLowerCase();
+          } else {
+            targetEmail = `${cleanDigits}@smartkaam.in`;
+          }
+        } catch {
+          targetEmail = `${cleanDigits}@smartkaam.in`;
         }
-        throw new Error(msg);
       }
 
+      let uid = '';
+      try {
+        const cred = await signInWithEmailAndPassword(auth, targetEmail, pass);
+        uid = cred.user.uid;
+      } catch (authErr: any) {
+        // Check if password matches the user document in Firestore (e.g. if reset via Mobile OTP)
+        let passMatchedInFirestore = false;
+        try {
+          if (!matchedUserFromPhone) {
+            const usersCol = collection(db, 'users');
+            const q = query(usersCol, where('email', '==', targetEmail));
+            const snap = await getDocs(q);
+            if (!snap.empty) {
+              matchedDocId = snap.docs[0].id;
+              matchedUserFromPhone = snap.docs[0].data() as UserProfile;
+            }
+          }
+          if (matchedUserFromPhone) {
+            const uData: any = matchedUserFromPhone;
+            if (uData.password && uData.password === pass) {
+              passMatchedInFirestore = true;
+              uid = matchedDocId || matchedUserFromPhone.id || '';
+            }
+          }
+        } catch {
+          // Ignore
+        }
+
+        if (!passMatchedInFirestore) {
+          let msg = authErr.message || 'Login failed';
+          if (authErr.code === 'auth/wrong-password' || authErr.code === 'auth/invalid-credential') {
+            msg = 'गलत पासवर्ड दर्ज किया गया है। यदि आप पासवर्ड भूल गए हैं, तो कृपया नीचे "पासवर्ड भूल गए?" लिंक पर क्लिक करके मोबाइल OTP या ईमेल से पासवर्ड रीसेट करें।';
+          } else if (authErr.code === 'auth/user-not-found') {
+            msg = 'इस ईमेल / मोबाइल नंबर के साथ कोई पंजीकृत खाता नहीं मिला। कृपया पहले नया पंजीकरण (Sign Up) करें।';
+          } else if (authErr.code === 'auth/invalid-email') {
+            msg = 'कृपया मान्य ईमेल या 10-अंकों का मोबाइल नंबर दर्ज करें।';
+          } else if (authErr.code === 'auth/user-disabled') {
+            msg = 'यह खाता व्यवस्थापक द्वारा निलंबित या ब्लॉक कर दिया गया है।';
+          } else if (authErr.code === 'auth/too-many-requests') {
+            msg = 'बहुत सारे असफल प्रयास किए गए हैं। कृपया कुछ मिनट बाद पुनः प्रयास करें या पासवर्ड रीसेट करें।';
+          }
+          throw new Error(msg);
+        }
+      }
+
+      const cleanEmail = targetEmail;
       const isSuperAdminEmail = cleanEmail === SUPER_ADMIN_EMAIL.toLowerCase();
 
       if (uid) {
@@ -301,6 +356,120 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         msg = 'बहुत सारे प्रयास किए गए हैं। कृपया कुछ समय बाद पुनः प्रयास करें।';
       }
       throw new Error(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  /**
+   * Check if a mobile number is registered in Labour Bazar
+   */
+  const checkMobileExists = async (phone: string): Promise<boolean> => {
+    try {
+      const formatted = formatIndianMobile(phone);
+      const cleanDigits = phone.replace(/[^0-9]/g, '').slice(-10);
+      const usersCol = collection(db, 'users');
+
+      // 1. Direct formatted query
+      const q = query(usersCol, where('mobileNumber', '==', formatted));
+      const snap = await getDocs(q);
+      if (!snap.empty) return true;
+
+      // 2. Scan fallback by last 10 digits
+      const snapAll = await getDocs(usersCol);
+      for (const docSnap of snapAll.docs) {
+        const u = docSnap.data() as UserProfile;
+        if (u.mobileNumber && u.mobileNumber.replace(/[^0-9]/g, '').slice(-10) === cleanDigits) {
+          return true;
+        }
+      }
+      return false;
+    } catch (err) {
+      console.warn('Check mobile exists note:', err);
+      return false;
+    }
+  };
+
+  /**
+   * Reset user password via Mobile Phone SMS OTP
+   */
+  const resetPasswordWithMobileOtp = async (phone: string, otp: string, newPassword: string): Promise<void> => {
+    setIsLoading(true);
+    try {
+      const formatted = formatIndianMobile(phone);
+      const cleanDigits = phone.replace(/[^0-9]/g, '').slice(-10);
+
+      if (cleanDigits.length !== 10) {
+        throw new Error('कृपया 10-अंकों का मान्य भारतीय मोबाइल नंबर दर्ज करें।');
+      }
+      if (!newPassword || newPassword.length < 6) {
+        throw new Error('नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।');
+      }
+
+      // 1. Find user in Firestore
+      const usersCol = collection(db, 'users');
+      let targetDocId = '';
+      let targetUser: UserProfile | null = null;
+
+      const q = query(usersCol, where('mobileNumber', '==', formatted));
+      const snap = await getDocs(q);
+
+      if (!snap.empty) {
+        targetDocId = snap.docs[0].id;
+        targetUser = snap.docs[0].data() as UserProfile;
+      } else {
+        const snapAll = await getDocs(usersCol);
+        for (const docSnap of snapAll.docs) {
+          const u = docSnap.data() as UserProfile;
+          if (u.mobileNumber && u.mobileNumber.replace(/[^0-9]/g, '').slice(-10) === cleanDigits) {
+            targetDocId = docSnap.id;
+            targetUser = u;
+            break;
+          }
+        }
+      }
+
+      if (!targetDocId || !targetUser) {
+        throw new Error('इस मोबाइल नंबर के साथ कोई पंजीकृत खाता नहीं मिला। कृपया पहले नया पंजीकरण (Sign Up) करें।');
+      }
+
+      // 2. Verify the SMS OTP via PhoneAuthService
+      const verifyResult = await phoneAuthService.verifyOtp(otp);
+      if (!verifyResult.success) {
+        throw new Error('OTP सत्यापन विफल रहा। कृपया सही OTP कोड दर्ज करें।');
+      }
+
+      // 3. Update password in Firestore user document
+      const updateData: any = {
+        password: newPassword,
+        updatedAt: new Date().toISOString()
+      };
+
+      await setDoc(doc(db, 'users', targetDocId), updateData, { merge: true });
+
+      // If user is Admin or Super Admin, also update admins collection
+      const isAdmin = targetUser.isAdmin || targetUser.userType === 'ADMIN' || targetUser.userType === 'SUPER_ADMIN';
+      if (isAdmin) {
+        await setDoc(doc(db, 'admins', targetDocId), updateData, { merge: true }).catch(() => {});
+      }
+
+      // 4. Update Firebase Auth password if currentUser exists
+      if (auth.currentUser) {
+        try {
+          await updatePassword(auth.currentUser, newPassword);
+          console.log('Firebase Auth password updated successfully');
+        } catch (authPassErr) {
+          console.warn('Firebase Auth updatePassword note:', authPassErr);
+        }
+      }
+
+      // 5. Update session so user is logged in immediately!
+      const updatedProfile: UserProfile = {
+        ...targetUser,
+        updatedAt: new Date().toISOString()
+      };
+      saveUserSession(updatedProfile);
+      console.log('Password reset successful via mobile SMS OTP for user:', targetUser.fullName);
     } finally {
       setIsLoading(false);
     }
@@ -670,6 +839,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         await setDoc(doc(db, 'users', uid), {
           ...newUser,
+          password: authPassword,
           serverTimestamp: serverTimestamp()
         }, { merge: true });
         console.log('User document written to Firestore "users" collection in kamgar-b179a successfully:', uid);
@@ -678,6 +848,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (isDesignationAdmin || isSuperAdminEmail) {
           await setDoc(doc(db, 'admins', uid), {
             ...newUser,
+            password: authPassword,
             adminRole: isSuperAdminEmail ? 'SUPER_ADMIN' : 'ADMIN',
             adminStatus: isSuperAdminEmail ? 'APPROVED' : 'PENDING_APPROVAL',
             secretVerified: true,
@@ -761,6 +932,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         loginWithEmailPassword,
         sendPasswordResetLink,
+        checkMobileExists,
+        resetPasswordWithMobileOtp,
         loginWithPhoneOtp,
         sendEmailOtp,
         loginWithEmailOtp,

@@ -26,7 +26,15 @@ interface LoginModalProps {
 
 export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenRegister }) => {
   const { language, t } = useLanguage();
-  const { loginWithEmailPassword, loginWithPhoneOtp, sendPasswordResetLink, sendEmailOtp, loginWithEmailOtp } = useAuth();
+  const { 
+    loginWithEmailPassword, 
+    loginWithPhoneOtp, 
+    sendPasswordResetLink, 
+    checkMobileExists,
+    resetPasswordWithMobileOtp,
+    sendEmailOtp, 
+    loginWithEmailOtp 
+  } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'phone' | 'email' | 'email_otp' | 'forgot_password'>('email');
   const [phoneNumber, setPhoneNumber] = useState<string>('');
@@ -41,7 +49,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
   const [emailOtpSent, setEmailOtpSent] = useState<boolean>(false);
   const [generatedOtp, setGeneratedOtp] = useState<string>('');
   
-  // Forgot Password State
+  // Forgot Password State (Supports both Mobile SMS OTP and Email Link)
+  const [forgotMode, setForgotMode] = useState<'mobile' | 'email'>('mobile');
+  const [forgotMobile, setForgotMobile] = useState<string>('');
+  const [forgotOtp, setForgotOtp] = useState<string>('');
+  const [forgotOtpSent, setForgotOtpSent] = useState<boolean>(false);
+  const [forgotNewPass, setForgotNewPass] = useState<string>('');
+  const [forgotConfirmPass, setForgotConfirmPass] = useState<string>('');
   const [forgotEmail, setForgotEmail] = useState<string>('');
   const [resetSuccessMsg, setResetSuccessMsg] = useState<string>('');
   const [phoneSuccessMsg, setPhoneSuccessMsg] = useState<string>('');
@@ -101,15 +115,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
       }
       setLoading(true);
       try {
-        const res = await phoneAuthService.sendRealOtp(cleanDigits);
+        await phoneAuthService.sendRealOtp(cleanDigits);
         setOtpSent(true);
-        if (res.fallbackOtp) {
-          setOtp(res.fallbackOtp);
-        }
         setPhoneSuccessMsg(
           language === 'hi'
-            ? `OTP आपके मोबाइल नंबर +91 ${cleanDigits} पर भेज दिया गया है।`
-            : `OTP has been sent to your mobile number +91 ${cleanDigits}`
+            ? `OTP आपके मोबाइल नंबर +91 ${cleanDigits} पर SMS द्वारा भेज दिया गया है।`
+            : `OTP sent via SMS to your mobile number +91 ${cleanDigits}`
         );
       } catch (err: any) {
         setError(err.message || (language === 'hi' ? 'SMS भेजने में असमर्थ। कृपया पुनः प्रयास करें।' : 'Could not send SMS. Please try again.'));
@@ -127,6 +138,78 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
       } finally {
         setLoading(false);
       }
+    }
+  };
+
+  const handleForgotMobileSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setResetSuccessMsg('');
+    const cleanDigits = forgotMobile.replace(/\D/g, '');
+    if (!isValidIndianMobile(cleanDigits)) {
+      setError(language === 'hi' ? 'कृपया 10-अंकों का मान्य भारतीय मोबाइल नंबर दर्ज करें।' : 'Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const exists = await checkMobileExists(cleanDigits);
+      if (!exists) {
+        throw new Error(
+          language === 'hi'
+            ? `इस मोबाइल नंबर (+91 ${cleanDigits}) के साथ कोई पंजीकृत खाता नहीं मिला। कृपया सही नंबर दर्ज करें या नया खाता बनाएं।`
+            : `No registered account found for this mobile number (+91 ${cleanDigits}).`
+        );
+      }
+
+      await phoneAuthService.sendRealOtp(cleanDigits);
+      setForgotOtpSent(true);
+      setResetSuccessMsg(
+        language === 'hi'
+          ? `✓ आपके मोबाइल नंबर +91 ${cleanDigits} पर 6-अंकों का SMS OTP भेज दिया गया है।`
+          : `✓ 6-digit SMS OTP sent to +91 ${cleanDigits}`
+      );
+    } catch (err: any) {
+      setError(err.message || (language === 'hi' ? 'SMS भेजने में असमर्थ। कृपया पुनः प्रयास करें।' : 'Failed to send SMS OTP'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotMobileResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setResetSuccessMsg('');
+
+    const cleanOtp = forgotOtp.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      setError(language === 'hi' ? 'कृपया मोबाइल पर प्राप्त 6-अंकों का सही OTP दर्ज करें।' : 'Please enter 6-digit OTP code.');
+      return;
+    }
+    if (!forgotNewPass || forgotNewPass.length < 6) {
+      setError(language === 'hi' ? 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।' : 'New password must be at least 6 characters.');
+      return;
+    }
+    if (forgotNewPass !== forgotConfirmPass) {
+      setError(language === 'hi' ? 'दोनों पासवर्ड मेल नहीं खाते हैं। कृपया दोनों में एक समान पासवर्ड दर्ज करें।' : 'Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await resetPasswordWithMobileOtp(forgotMobile, cleanOtp, forgotNewPass);
+      setResetSuccessMsg(
+        language === 'hi'
+          ? '✓ आपका नया पासवर्ड सफलतापूर्वक सेट हो गया है और आप लॉगिन हो चुके हैं!'
+          : '✓ Password reset successfully! You are now logged in.'
+      );
+      setTimeout(() => {
+        onClose();
+      }, 1500);
+    } catch (err: any) {
+      setError(err.message || (language === 'hi' ? 'पासवर्ड रीसेट विफल रहा।' : 'Password reset failed.'));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -273,16 +356,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
             <form onSubmit={handleEmailSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  {language === 'hi' ? 'ईमेल पता (Registered Email)' : 'Registered Email Address'}
+                  {language === 'hi' ? 'ईमेल या 10-अंकों का मोबाइल नंबर' : 'Email Address or Mobile Number'}
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
                   <input
-                    type="email"
+                    type="text"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@example.com"
+                    placeholder="name@example.com या 9876543210"
                     className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -297,7 +380,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
                   <button
                     type="button"
                     onClick={() => {
-                      setForgotEmail(email);
+                      if (email.includes('@')) {
+                        setForgotEmail(email);
+                        setForgotMode('email');
+                      } else if (email.replace(/\D/g, '').length === 10) {
+                        setForgotMobile(email.replace(/\D/g, ''));
+                        setForgotMode('mobile');
+                      }
                       setActiveTab('forgot_password');
                       setError('');
                       setResetSuccessMsg('');
@@ -379,11 +468,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
                     placeholder="123456"
                     className="w-full px-3 py-2 text-sm border-2 border-amber-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono tracking-widest text-center text-lg font-bold bg-amber-50/40"
                   />
-                  {generatedOtp && (
-                    <p className="text-[10px] text-slate-500 text-center mt-1">
-                      {language === 'hi' ? `(टेस्ट कोड: ${generatedOtp})` : `(Test Code: ${generatedOtp})`}
-                    </p>
-                  )}
                 </div>
               )}
 
@@ -416,7 +500,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
             </form>
           )}
 
-          {/* TAB 2: FORGOT PASSWORD (EMAIL RESET LINK) */}
+          {/* TAB 2: FORGOT PASSWORD (EMAIL RESET LINK OR REAL MOBILE SMS OTP) */}
           {activeTab === 'forgot_password' && (
             <div className="space-y-4">
               <div className="p-3 bg-sky-50 rounded-xl border border-sky-200 text-xs text-sky-900 leading-relaxed">
@@ -426,38 +510,192 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
                 </div>
                 <p>
                   {language === 'hi'
-                    ? 'अपना पंजीकृत ईमेल पता दर्ज करें। हम आपको पासवर्ड रीसेट करने का सीधा लिंक ईमेल करेंगे। उस लिंक पर क्लिक करके आप अपना नया पासवर्ड तुरंत बना सकते हैं।'
-                    : 'Enter your registered email address. We will email you a password reset link to safely choose a new password.'}
+                    ? 'आप अपना पासवर्ड दो आसान तरीकों से रीसेट कर सकते हैं: अपने पंजीकृत मोबाइल नंबर पर SMS OTP मंगाकर अथवा ईमेल पर सुरक्षित पासवर्ड रीसेट लिंक भेजकर।'
+                    : 'Reset your password using either Mobile SMS OTP or a secure password reset link sent to your registered email.'}
                 </p>
               </div>
 
-              <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    {language === 'hi' ? 'पंजीकृत ईमेल पता (Registered Email)' : 'Your Registered Email'}
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-                    <input
-                      type="email"
-                      required
-                      value={forgotEmail}
-                      onChange={(e) => setForgotEmail(e.target.value)}
-                      placeholder="name@example.com"
-                      className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-
+              {/* Mode Switcher Tabs */}
+              <div className="flex border border-slate-200 rounded-xl p-1 bg-slate-100 text-xs font-bold">
                 <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center space-x-1.5 shadow-sm shadow-blue-500/25"
+                  type="button"
+                  onClick={() => {
+                    setForgotMode('mobile');
+                    setError('');
+                    setResetSuccessMsg('');
+                  }}
+                  className={`flex-1 py-2 text-center rounded-lg flex items-center justify-center space-x-1.5 transition ${
+                    forgotMode === 'mobile'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{loading ? (language === 'hi' ? 'लिंक भेजा जा रहा है...' : 'Sending link...') : (language === 'hi' ? 'ईमेल पर रीसेट लिंक भेजें' : 'Send Reset Link via Email')}</span>
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>{language === 'hi' ? '📱 मोबाइल OTP द्वारा' : '📱 Mobile SMS OTP'}</span>
                 </button>
-              </form>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotMode('email');
+                    setError('');
+                    setResetSuccessMsg('');
+                  }}
+                  className={`flex-1 py-2 text-center rounded-lg flex items-center justify-center space-x-1.5 transition ${
+                    forgotMode === 'email'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>{language === 'hi' ? '📧 ईमेल लिंक द्वारा' : '📧 Email Link'}</span>
+                </button>
+              </div>
+
+              {/* SUB-MODE 1: MOBILE SMS OTP PASSWORD RESET */}
+              {forgotMode === 'mobile' && (
+                <div>
+                  {!forgotOtpSent ? (
+                    <form onSubmit={handleForgotMobileSendOtp} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {language === 'hi' ? 'पंजीकृत 10-अंकों का मोबाइल नंबर' : 'Registered 10-Digit Mobile Number'}
+                        </label>
+                        <div className="relative">
+                          <div className="absolute left-3 top-2.5 text-sm font-semibold text-slate-500">
+                            +91
+                          </div>
+                          <input
+                            type="tel"
+                            maxLength={10}
+                            required
+                            value={forgotMobile}
+                            onChange={(e) => setForgotMobile(e.target.value.replace(/\D/g, ''))}
+                            placeholder="9876543210"
+                            className="w-full pl-12 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center space-x-1.5 shadow-sm shadow-blue-500/25 cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>{loading ? (language === 'hi' ? 'OTP भेजा जा रहा है...' : 'Sending SMS OTP...') : (language === 'hi' ? 'मोबाइल पर OTP भेजें' : 'Send OTP to Mobile')}</span>
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleForgotMobileResetPassword} className="space-y-3.5">
+                      <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center justify-between">
+                        <span className="font-semibold">+91 {forgotMobile} पर SMS भेजा गया</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForgotOtpSent(false);
+                            setForgotOtp('');
+                            setError('');
+                          }}
+                          className="text-blue-700 hover:underline font-bold text-[11px]"
+                        >
+                          {language === 'hi' ? 'नंबर बदलें' : 'Change'}
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {language === 'hi' ? 'मोबाइल पर आया 6-अंकों का OTP कोड दर्ज करें:' : 'Enter 6-Digit SMS OTP:'}
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={6}
+                          required
+                          value={forgotOtp}
+                          onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ''))}
+                          placeholder="••••••"
+                          className="w-full px-3 py-2 text-sm border-2 border-blue-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono tracking-widest text-center text-lg font-bold"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {language === 'hi' ? 'नया पासवर्ड (कम से कम 6 अक्षर):' : 'New Password (min 6 chars):'}
+                        </label>
+                        <div className="relative">
+                          <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                          <input
+                            type="password"
+                            required
+                            minLength={6}
+                            value={forgotNewPass}
+                            onChange={(e) => setForgotNewPass(e.target.value)}
+                            placeholder="••••••••"
+                            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {language === 'hi' ? 'नए पासवर्ड की पुष्टि करें:' : 'Confirm New Password:'}
+                        </label>
+                        <div className="relative">
+                          <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                          <input
+                            type="password"
+                            required
+                            minLength={6}
+                            value={forgotConfirmPass}
+                            onChange={(e) => setForgotConfirmPass(e.target.value)}
+                            placeholder="••••••••"
+                            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 text-white font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center space-x-1.5 shadow-sm shadow-emerald-500/25 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{loading ? (language === 'hi' ? 'सत्यापित हो रहा है...' : 'Verifying...') : (language === 'hi' ? 'पासवर्ड रीसेट करें व लॉगिन करें' : 'Reset Password & Sign In')}</span>
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {/* SUB-MODE 2: EMAIL RESET LINK */}
+              {forgotMode === 'email' && (
+                <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {language === 'hi' ? 'पंजीकृत ईमेल पता (Registered Email)' : 'Your Registered Email'}
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                      <input
+                        type="email"
+                        required
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center space-x-1.5 shadow-sm shadow-blue-500/25 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{loading ? (language === 'hi' ? 'लिंक भेजा जा रहा है...' : 'Sending link...') : (language === 'hi' ? 'ईमेल पर रीसेट लिंक भेजें' : 'Send Reset Link via Email')}</span>
+                  </button>
+                </form>
+              )}
 
               {/* Back to Login Button */}
               <div className="pt-2 text-center">
@@ -510,14 +748,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
               {otpSent && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    {language === 'hi' ? 'ओटीपी दर्ज करें (टेस्ट OTP: 123456)' : 'Enter 6-digit OTP (Test OTP: 123456)'}
+                    {language === 'hi' ? 'एसएमएस में आया 6-अंकों का OTP कोड दर्ज करें:' : 'Enter 6-digit SMS OTP:'}
                   </label>
                   <input
                     type="text"
                     maxLength={6}
                     value={otp}
                     onChange={(e) => setOtp(e.target.value)}
-                    placeholder="123456"
+                    placeholder="••••••"
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono tracking-widest text-center text-lg font-bold"
                   />
                 </div>
@@ -542,12 +780,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenR
                 <button
                   type="button"
                   onClick={() => {
+                    if (phoneNumber.replace(/\D/g, '').length === 10) {
+                      setForgotMobile(phoneNumber.replace(/\D/g, ''));
+                      setForgotMode('mobile');
+                    }
                     setActiveTab('forgot_password');
                     setError('');
                   }}
                   className="text-blue-700 hover:underline font-bold"
                 >
-                  {language === 'hi' ? '🔑 पासवर्ड / OTP भूल गए? ईमेल रीसेट लिंक पाएं' : 'Forgot Password/OTP? Email reset link'}
+                  {language === 'hi' ? '🔑 पासवर्ड भूल गए? मोबाइल OTP या ईमेल से रीसेट करें' : 'Forgot Password? Reset via Mobile OTP or Email'}
                 </button>
 
                 {otpSent && (

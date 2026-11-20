@@ -86,7 +86,6 @@ export const RegisterWizard: React.FC<RegisterWizardProps> = ({
   const [otpSent, setOtpSent] = useState<boolean>(false);
   const [otpInput, setOtpInput] = useState<string>('');
   const [otpVerified, setOtpVerified] = useState<boolean>(false);
-  const [generatedOtp, setGeneratedOtp] = useState<string>('');
   const [resendTimer, setResendTimer] = useState<number>(30);
   const [isSendingOtp, setIsSendingOtp] = useState<boolean>(false);
   const [mobileFeedback, setMobileFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -297,15 +296,14 @@ export const RegisterWizard: React.FC<RegisterWizardProps> = ({
     setIsSendingOtp(true);
     setMobileFeedback(null);
     try {
-      const res = await phoneAuthService.sendRealOtp(cleaned);
-      setGeneratedOtp(res.fallbackOtp || '');
+      await phoneAuthService.sendRealOtp(cleaned);
       setOtpSent(true);
       setResendTimer(30);
       setMobileFeedback({
         type: 'success',
         message: isHi 
-          ? `OTP आपके मोबाइल नंबर +91 ${cleaned} पर भेज दिया गया है।`
-          : `OTP has been sent to your mobile number +91 ${cleaned}`
+          ? `✓ OTP आपके मोबाइल नंबर +91 ${cleaned} पर SMS द्वारा भेजा गया है।`
+          : `✓ OTP sent via SMS to mobile number +91 ${cleaned}`
       });
     } catch (err: any) {
       setMobileFeedback({
@@ -891,21 +889,14 @@ export const RegisterWizard: React.FC<RegisterWizardProps> = ({
                       </button>
                     </div>
 
-                    {generatedOtp && (
-                      <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-900 flex items-center justify-between">
-                        <div>
-                          <span className="font-bold">सत्यापन OTP: </span>
-                          <span className="font-mono font-black text-sm text-blue-900 tracking-wider">{generatedOtp}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setOtpInput(generatedOtp)}
-                          className="text-[11px] bg-amber-600 hover:bg-amber-700 text-white font-bold px-2 py-1 rounded-lg cursor-pointer"
-                        >
-                          OTP भरें (Auto-fill)
-                        </button>
-                      </div>
-                    )}
+                    <div className="bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-xs text-sky-900 flex items-center space-x-2">
+                      <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                      <span className="leading-snug">
+                        {isHi 
+                          ? '📱 आपके मोबाइल नंबर पर SMS भेजा गया है। कृपया अपने इनबॉक्स में आया 6-अंकों का OTP यहां दर्ज करें।'
+                          : '📱 Real SMS OTP dispatched to your mobile. Enter the 6-digit code received on your phone.'}
+                      </span>
+                    </div>
                   </div>
                 )}
 
